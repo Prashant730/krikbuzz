@@ -5,8 +5,9 @@
 
 - [x] **Phase 2: Design system and layout** — Tailwind v4 CSS tokens with light/dark themes (`localStorage` + system fallback), `Button`/`Card` primitives, responsive app shell from `360px` (mobile bottom tabs + desktop header tabs) for Live, Predict, Chat, Ask, Leaders, Login, Signup, `App.test.tsx`, and Playwright + `@axe-core/playwright` E2E checks (0 overflow, 0 violations in light & dark at 360px and 1280px).
 
+- [x] **Phase 3: Auth and live UI** — Login and Signup forms (`react-hook-form` + Zod v4 resolver), `AuthProvider`, `Scoreboard` (runs, wickets, overs, run rate, target, required rate, result), virtualised `BallFeed` (`react-virtuoso`) with commentary and `aria-live="polite"` announcer, MSW v3 handlers/fixtures, tests for form errors, loading, empty, long names, and `aria-live` updates.
+
 ## Upcoming Phases
-- [ ] Phase 3: Auth and live UI
 - [ ] Phase 4: Remaining UI
 - [ ] Phase 5: Cricket rules engine
 - [ ] Phase 6: Client logic
@@ -35,3 +36,4 @@
 - **Local Postgres**: PostgreSQL 18 service (`postgresql-x64-18`) is installed and running locally for Phase 7+.
 - **Design system & routing**: Used `react-router` v8, Tailwind CSS v4 CSS-first `@theme inline` tokens, `class-variance-authority`/`clsx`/`tailwind-merge` UI primitives, and `sonner` toasts synced to theme. High-contrast emerald primary (`#047857` light / `#10b981` dark) verified with `@axe-core/playwright`.
 - **Vitest projects**: Split root `vitest.config.ts` into `node` (`packages/*`, `apps/api`) and `web` (`jsdom` + `@testing-library/jest-dom/vitest`).
+- **MSW v3**: Uses `onUnhandledFrame: "bypass"` (renamed from `onUnhandledRequest` in v3).

@@ -28,15 +28,6 @@ function SectionPage({ title, description }: SectionPageProps) {
   );
 }
 
-export function LivePage() {
-  return (
-    <SectionPage
-      title="Live Match"
-      description="Ball-by-ball scoreboard, live delivery feed, and grounded commentary."
-    />
-  );
-}
-
 export function PredictPage() {
   return (
     <SectionPage
@@ -69,24 +60,6 @@ export function LeadersPage() {
     <SectionPage
       title="Leaderboard"
       description="Cumulative prediction points across all match cycles."
-    />
-  );
-}
-
-export function LoginPage() {
-  return (
-    <SectionPage
-      title="Sign in"
-      description="Access predictions, live chat, and Ask the Match."
-    />
-  );
-}
-
-export function SignupPage() {
-  return (
-    <SectionPage
-      title="Create account"
-      description="Join Krikbuzz Live to predict overs and chat with fans."
     />
   );
 }

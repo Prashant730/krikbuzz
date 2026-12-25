@@ -1,13 +1,12 @@
 import { Navigate, Route, Routes } from "react-router";
 import { AppShell } from "@/components/AppShell";
+import { LoginPage, SignupPage } from "@/pages/AuthPages";
+import { LivePage } from "@/pages/LivePage";
 import {
   AskPage,
   ChatPage,
   LeadersPage,
-  LivePage,
-  LoginPage,
-  PredictPage,
-  SignupPage
+  PredictPage
 } from "@/pages/PlaceholderViews";
 
 export function AppRoutes() {

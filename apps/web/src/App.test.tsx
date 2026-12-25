@@ -1,22 +1,29 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AppRoutes } from "./App";
+import { AuthProvider } from "./lib/auth-context";
 import { ThemeProvider } from "./lib/theme";
+import { server } from "./mocks/server";
 
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => {
+  server.resetHandlers();
   cleanup();
   document.documentElement.classList.remove("dark");
   window.localStorage.clear();
 });
+afterAll(() => server.close());
 
 function renderAt(path: string) {
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
@@ -32,7 +39,9 @@ describe("AppShell and routes", () => {
     ["/signup", "Create account"]
   ])("renders %s route heading", (path, heading) => {
     renderAt(path);
-    expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: heading })
+    ).toBeInTheDocument();
   });
 
   it("redirects / and unknown routes to /live", () => {

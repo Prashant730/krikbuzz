@@ -1,4 +1,5 @@
 import {
+  LogOut,
   MessageSquare,
   Moon,
   Radio,
@@ -11,6 +12,7 @@ import {
 import { Link, NavLink, Outlet } from "react-router";
 import { Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +26,7 @@ const NAV_ITEMS = [
 
 export function AppShell() {
   const { theme, toggleTheme } = useTheme();
+  const { user, clearSession } = useAuth();
 
   return (
     <div className="min-h-dvh w-full bg-background text-foreground flex flex-col overflow-x-clip">
@@ -65,13 +68,30 @@ export function AppShell() {
               )}
             </Button>
 
-            <Link
-              to="/login"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <User className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sign in</span>
-            </Link>
+            {user ? (
+              <div className="flex items-center gap-1.5">
+                <span className="max-w-[96px] truncate text-xs font-medium text-foreground">
+                  {user.name}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={clearSession}
+                  aria-label="Sign out"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </Button>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <User className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign in</span>
+              </Link>
+            )}
           </div>
         </div>
 
