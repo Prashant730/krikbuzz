@@ -76,7 +76,7 @@ export function AppShell() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={clearSession}
+                  onClick={() => clearSession()}
                   aria-label="Sign out"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />

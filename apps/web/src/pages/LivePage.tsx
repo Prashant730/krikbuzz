@@ -1,60 +1,37 @@
-import {
-  BallsResponseSchema,
-  MatchesResponseSchema,
-  type BallMessage,
-  type CommentaryMessage,
-  type MatchSummary
-} from "@krikbuzz/shared";
-import { useCallback, useEffect, useState } from "react";
+import type { CommentaryMessage } from "@krikbuzz/shared";
 import { BallFeed } from "@/components/BallFeed";
+import { ConnectionBanner } from "@/components/ConnectionBanner";
 import { Scoreboard } from "@/components/Scoreboard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { apiRequest, HttpError } from "@/lib/api-fetch";
+import { useLiveMatch } from "@/hooks/useLiveMatch";
+import { useOnlineStatus } from "@/lib/use-online-status";
 
 interface LivePageProps {
   commentaryBySeq?: Record<number, CommentaryMessage>;
+  enableSocket?: boolean;
 }
 
-export function LivePage({ commentaryBySeq }: LivePageProps) {
-  const [match, setMatch] = useState<MatchSummary | null>(null);
-  const [balls, setBalls] = useState<BallMessage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadMatch = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const rawMatches = await apiRequest<unknown>("/api/matches", { signal });
-      const { matches } = MatchesResponseSchema.parse(rawMatches);
-      const current = matches[0] ?? null;
-      setMatch(current);
-      if (current) {
-        const rawBalls = await apiRequest<unknown>(
-          `/api/matches/${encodeURIComponent(current.id)}/balls?since=${current.cycleStartSeq}`,
-          { signal }
-        );
-        const parsedBalls = BallsResponseSchema.parse(rawBalls);
-        setBalls(parsedBalls.balls);
-      } else {
-        setBalls([]);
-      }
-    } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof HttpError ? err.message : "Could not load live match."
-      );
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadMatch(controller.signal);
-    return () => controller.abort();
-  }, [loadMatch]);
+export function LivePage({
+  commentaryBySeq: externalCommentary,
+  enableSocket = true
+}: LivePageProps) {
+  const {
+    match,
+    balls,
+    commentaryBySeq,
+    latestSummary,
+    connectionStatus,
+    loading,
+    error,
+    retry
+  } = useLiveMatch({
+    enableSocket,
+    externalCommentary
+  });
+  const effectiveStatus = useOnlineStatus(
+    connectionStatus === "reconnecting" ? "reconnecting" : undefined
+  );
 
   return (
     <section aria-labelledby="live-heading" className="space-y-4">
@@ -66,6 +43,8 @@ export function LivePage({ commentaryBySeq }: LivePageProps) {
           Ball-by-ball scoreboard, live delivery feed, and grounded commentary.
         </p>
       </div>
+
+      <ConnectionBanner status={effectiveStatus} />
 
       {loading && (
         <Card aria-label="Loading match">
@@ -81,7 +60,7 @@ export function LivePage({ commentaryBySeq }: LivePageProps) {
         <Card>
           <CardContent className="space-y-3 p-4" role="alert">
             <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" size="sm" onClick={() => void loadMatch()}>
+            <Button variant="outline" size="sm" onClick={retry}>
               Retry
             </Button>
           </CardContent>
@@ -103,6 +82,16 @@ export function LivePage({ commentaryBySeq }: LivePageProps) {
             score={match.score}
             cycle={match.cycle}
           />
+          {latestSummary && (
+            <Card aria-label="Innings summary">
+              <CardContent className="space-y-2 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  Innings {latestSummary.innings} summary
+                </p>
+                <p className="text-sm text-foreground">{latestSummary.text}</p>
+              </CardContent>
+            </Card>
+          )}
           <BallFeed balls={balls} commentaryBySeq={commentaryBySeq} />
         </>
       )}

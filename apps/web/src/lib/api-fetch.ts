@@ -1,4 +1,5 @@
 import { ApiErrorSchema } from "@krikbuzz/shared";
+import { useAuthStore } from "@/lib/auth-store";
 
 export class HttpError extends Error {
   readonly status: number;
@@ -43,14 +44,29 @@ export function formatHttpError(err: unknown, fallback: string): string {
     case 422:
       return err.message || "Your message was blocked by moderation.";
     case 429:
-      return err.message || "Too many requests. Please wait a moment and try again.";
+      return (
+        err.message || "Too many requests. Please wait a moment and try again."
+      );
     default:
       return err.message || fallback;
   }
 }
 
+export function getApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  return configured ? configured.replace(/\/+$/, "") : "";
+}
+
+export function getWsBaseUrl(): string {
+  const configured = import.meta.env.VITE_WS_BASE_URL as string | undefined;
+  if (configured) return configured.replace(/\/+$/, "");
+  if (typeof window === "undefined") return "ws://localhost:3000";
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}`;
+}
+
 export async function apiRequest<T>(
-  url: string,
+  path: string,
   options: {
     method?: string;
     body?: unknown;
@@ -62,10 +78,14 @@ export async function apiRequest<T>(
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
+
+  const effectiveToken =
+    options.token !== undefined ? options.token : useAuthStore.getState().token;
+  if (effectiveToken) {
+    headers.Authorization = `Bearer ${effectiveToken}`;
   }
 
+  const url = /^https?:\/\//.test(path) ? path : `${getApiBaseUrl()}${path}`;
   const res = await fetch(url, {
     method: options.method ?? "GET",
     headers,
@@ -74,7 +94,11 @@ export async function apiRequest<T>(
   });
 
   if (!res.ok) {
-    throw await parseErrorResponse(res);
+    const err = await parseErrorResponse(res);
+    if (res.status === 401 && effectiveToken) {
+      useAuthStore.getState().clearSession(err.message || "Please sign in again.");
+    }
+    throw err;
   }
   return (await res.json()) as T;
 }

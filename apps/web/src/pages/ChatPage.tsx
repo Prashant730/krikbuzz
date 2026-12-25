@@ -28,7 +28,7 @@ interface ChatPageProps {
 
 export function ChatPage({ connectionStatus }: ChatPageProps) {
   const status = useOnlineStatus(connectionStatus);
-  const { user, token } = useAuth();
+  const { user, token, authNotice } = useAuth();
   const [matchId, setMatchId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,6 +113,15 @@ export function ChatPage({ connectionStatus }: ChatPageProps) {
       </div>
 
       <ConnectionBanner status={status} />
+
+      {!user && authNotice && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {authNotice}
+        </div>
+      )}
 
       <Card>
         <CardContent className="p-0">

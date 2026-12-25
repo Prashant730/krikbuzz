@@ -1,46 +1,15 @@
-import type { User } from "@krikbuzz/shared";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  type ReactNode
-} from "react";
-
-interface AuthContextValue {
-  user: User | null;
-  token: string | null;
-  setSession: (token: string, user: User) => void;
-  clearSession: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
+import type { ReactNode } from "react";
+import { useAuthStore } from "@/lib/auth-store";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-
-  const setSession = useCallback((nextToken: string, nextUser: User) => {
-    setToken(nextToken);
-    setUser(nextUser);
-  }, []);
-
-  const clearSession = useCallback(() => {
-    setToken(null);
-    setUser(null);
-  }, []);
-
-  return (
-    <AuthContext.Provider value={{ user, token, setSession, clearSession }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <>{children}</>;
 }
 
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-  return ctx;
+export function useAuth() {
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const authNotice = useAuthStore((s) => s.authNotice);
+  const setSession = useAuthStore((s) => s.setSession);
+  const clearSession = useAuthStore((s) => s.clearSession);
+  return { user, token, authNotice, setSession, clearSession };
 }

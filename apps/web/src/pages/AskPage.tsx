@@ -39,7 +39,7 @@ interface AskPageProps {
 
 export function AskPage({ connectionStatus }: AskPageProps) {
   const status = useOnlineStatus(connectionStatus);
-  const { user, token } = useAuth();
+  const { user, token, authNotice } = useAuth();
   const [matchId, setMatchId] = useState<string | null>(null);
   const [loadingMatch, setLoadingMatch] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -113,6 +113,15 @@ export function AskPage({ connectionStatus }: AskPageProps) {
       </div>
 
       <ConnectionBanner status={status} />
+
+      {!user && authNotice && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {authNotice}
+        </div>
+      )}
 
       {loadingMatch && (
         <Card aria-label="Loading Ask the Match">

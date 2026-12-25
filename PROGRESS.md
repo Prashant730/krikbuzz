@@ -11,8 +11,9 @@
 
 - [x] **Phase 5: Cricket rules engine** — Pure `applyBall(state, ball)`, `replayBalls`, `startSecondInnings`, `getEligibleBowlers`, `toScoreSummary`, `calculateRunRate`/`formatOvers` and fictional squads (`TEAM_A` Mumbai Meteors, `TEAM_B` Bengaluru Bolts) in `packages/shared`. Tested all rules (wide, no-ball, bye, leg bye, strike swaps, free hit, run out, caught/bowled/lbw/stumped, max 4 overs & no consecutive overs, all out, 20 overs, target reached, tie, run rate 0).
 
+- [x] **Phase 6: Client logic** — Built persisted Zustand `useAuthStore` (with `authNotice`), `apiRequest` (auto-logout on HTTP 401 when token was sent), pure `mergeBalls` (dedup, sort out-of-order, gap detection, cycle reset) + `buildWsUrl`, `useLiveMatch` (`partysocket/ws` URL rebuild on reconnect, gap HTTP refill, 2s polling fallback after repeated failures), and wrapped app in `QueryClientProvider`. Tested duplicate, out-of-order, gap, reconnect, polling, cycle reset, and 401 logout.
+
 ## Upcoming Phases
-- [ ] Phase 6: Client logic
 - [ ] Phase 7: Database
 - [ ] Phase 8: API base and first deploy
 - [ ] Phase 9: Auth and roles

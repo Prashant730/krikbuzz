@@ -33,7 +33,11 @@ describe("LivePage and BallFeed", () => {
       })
     );
 
-    render(withVirtuoso(<LivePage commentaryBySeq={MOCK_COMMENTARY} />));
+    render(
+      withVirtuoso(
+        <LivePage commentaryBySeq={MOCK_COMMENTARY} enableSocket={false} />
+      )
+    );
     expect(screen.getByLabelText("Loading match")).toBeInTheDocument();
 
     expect(await screen.findByTestId("score-total")).toHaveTextContent("112/3");
@@ -53,7 +57,7 @@ describe("LivePage and BallFeed", () => {
       http.get("/api/matches", () => HttpResponse.json({ matches: [] }))
     );
 
-    render(withVirtuoso(<LivePage />));
+    render(withVirtuoso(<LivePage enableSocket={false} />));
     expect(
       await screen.findByText("No live match is available right now.")
     ).toBeInTheDocument();
@@ -83,7 +87,7 @@ describe("LivePage and BallFeed", () => {
       http.get("/api/matches/:id/balls", () => HttpResponse.json({ balls: [] }))
     );
 
-    const { rerender } = render(withVirtuoso(<LivePage />));
+    const { rerender } = render(withVirtuoso(<LivePage enableSocket={false} />));
     expect(await screen.findByText(longTeam)).toBeInTheDocument();
     expect(
       screen.getByText(

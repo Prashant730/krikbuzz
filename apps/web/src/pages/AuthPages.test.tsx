@@ -5,12 +5,14 @@ import { MemoryRouter } from "react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AppRoutes } from "@/App";
 import { AuthProvider } from "@/lib/auth-context";
+import { useAuthStore } from "@/lib/auth-store";
 import { ThemeProvider } from "@/lib/theme";
 import { server } from "@/mocks/server";
 
 beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => {
   server.resetHandlers();
+  useAuthStore.getState().clearSession();
   cleanup();
 });
 afterAll(() => server.close());

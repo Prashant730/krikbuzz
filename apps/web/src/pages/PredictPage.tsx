@@ -48,7 +48,7 @@ interface PredictPageProps {
 
 export function PredictPage({ connectionStatus }: PredictPageProps) {
   const status = useOnlineStatus(connectionStatus);
-  const { user, token } = useAuth();
+  const { user, token, authNotice } = useAuth();
   const [match, setMatch] = useState<MatchSummary | null>(null);
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [bucket, setBucket] = useState<PredictionBucket>("6-10");
@@ -149,6 +149,15 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
       </div>
 
       <ConnectionBanner status={status} />
+
+      {!user && authNotice && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {authNotice}
+        </div>
+      )}
 
       {loading && (
         <Card aria-label="Loading predictions">
