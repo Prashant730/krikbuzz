@@ -1,0 +1,233 @@
+import {
+  applyBall,
+  createInitialMatchState,
+  replayBalls,
+  startSecondInnings,
+  TEAM_A,
+  TEAM_B,
+  type BallMessage,
+  type MatchState,
+  type MatchStatus,
+  type SimulateOutcome
+} from "@krikbuzz/shared";
+import PQueue from "p-queue";
+import { logger } from "../lib/logger.js";
+import { generateNextBall } from "./generator.js";
+
+export interface MatchRecordSnapshot {
+  id: string;
+  seed: string;
+  cycle: number;
+  cycleStartSeq: number;
+  lastSeq: number;
+  oversPerInnings: number;
+  status: MatchStatus;
+}
+
+export interface SimulatorStore {
+  loadMatch(matchId: string): Promise<MatchRecordSnapshot>;
+  loadBallsForCycle(matchId: string, cycle: number): Promise<BallMessage[]>;
+  saveBallAndMatchState(
+    matchId: string,
+    ball: BallMessage,
+    meta: {
+      cycle: number;
+      cycleStartSeq: number;
+      lastSeq: number;
+      status: MatchStatus;
+    }
+  ): Promise<void>;
+  pruneCycles?(matchId: string, currentCycle: number): Promise<void>;
+}
+
+export interface BallCommittedEvent {
+  matchId: string;
+  ball: BallMessage;
+  prevState: MatchState;
+  nextState: MatchState;
+  cycleStartSeq: number;
+  overCompleted: boolean;
+  inningsEnded: boolean;
+  cycleRestarted: boolean;
+}
+
+export interface SimulatorOptions {
+  matchId: string;
+  store: SimulatorStore;
+  intervalMs?: number;
+  retryPauseMs?: number;
+  onBeforeSave?: (event: {
+    matchId: string;
+    ball: BallMessage;
+    prevState: MatchState;
+    nextState: MatchState;
+  }) => Promise<void> | void;
+  onBallCommitted?: (event: BallCommittedEvent) => Promise<void> | void;
+}
+
+export class MatchSimulator {
+  private readonly matchId: string;
+  private readonly store: SimulatorStore;
+  private readonly intervalMs: number;
+  private readonly retryPauseMs: number;
+  private readonly queue = new PQueue({ concurrency: 1 });
+  private readonly onBeforeSave?: SimulatorOptions["onBeforeSave"];
+  private readonly onBallCommitted?: SimulatorOptions["onBallCommitted"];
+
+  private seed = "";
+  private cycleStartSeq = 0;
+  private state: MatchState | null = null;
+  private deliveryIndex = 0;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private pausedUntil = 0;
+  private started = false;
+
+  constructor(options: SimulatorOptions) {
+    this.matchId = options.matchId;
+    this.store = options.store;
+    this.intervalMs = options.intervalMs ?? 2500;
+    this.retryPauseMs = options.retryPauseMs ?? 2000;
+    this.onBeforeSave = options.onBeforeSave;
+    this.onBallCommitted = options.onBallCommitted;
+  }
+
+  async init(): Promise<MatchState> {
+    const match = await this.store.loadMatch(this.matchId);
+    const balls = await this.store.loadBallsForCycle(this.matchId, match.cycle);
+
+    this.seed = match.seed;
+    this.cycleStartSeq = match.cycleStartSeq;
+
+    const base = createInitialMatchState({
+      teamA: TEAM_A,
+      teamB: TEAM_B,
+      cycle: match.cycle,
+      oversPerInnings: match.oversPerInnings,
+      lastSeq: match.cycleStartSeq
+    });
+
+    const restored = replayBalls(base, balls);
+    this.state = restored;
+    this.deliveryIndex = balls.filter(
+      (b) => b.innings === restored.innings
+    ).length;
+    return restored;
+  }
+
+  getState(): MatchState | null {
+    return this.state;
+  }
+
+  getCycleStartSeq(): number {
+    return this.cycleStartSeq;
+  }
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.timer = setInterval(() => {
+      if (Date.now() < this.pausedUntil) return;
+      void this.tick().catch((err: unknown) => {
+        logger.error({ err, matchId: this.matchId }, "Simulator tick failed");
+      });
+    }, this.intervalMs);
+  }
+
+  stop(): void {
+    this.started = false;
+    if (this.timer !== null) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  async waitForIdle(): Promise<void> {
+    await this.queue.onIdle();
+  }
+
+  tick(forcedOutcome?: SimulateOutcome): Promise<BallMessage | null> {
+    return this.queue.add(async () => {
+      if (!this.state) {
+        await this.init();
+      }
+      const currentRaw = this.state!;
+      let prevState = currentRaw;
+      let cycleStartSeq = this.cycleStartSeq;
+      let deliveryIndex = this.deliveryIndex;
+      let cycleRestarted = false;
+
+      if (prevState.status === "completed") {
+        const nextCycle = prevState.cycle + 1;
+        cycleStartSeq = prevState.lastSeq;
+        prevState = createInitialMatchState({
+          teamA: prevState.teamA,
+          teamB: prevState.teamB,
+          cycle: nextCycle,
+          oversPerInnings: prevState.oversPerInnings,
+          lastSeq: prevState.lastSeq
+        });
+        deliveryIndex = 0;
+        cycleRestarted = true;
+      } else if (prevState.status === "innings_break") {
+        prevState = startSecondInnings(prevState);
+        deliveryIndex = 0;
+      }
+
+      const ball = generateNextBall({
+        seed: this.seed,
+        state: prevState,
+        deliveryIndex,
+        forcedOutcome
+      });
+      const nextState = applyBall(prevState, ball);
+
+      if (this.onBeforeSave) {
+        await this.onBeforeSave({ matchId: this.matchId, ball, prevState, nextState });
+      }
+
+      // Save before updating in-memory state or broadcasting!
+      try {
+        await this.store.saveBallAndMatchState(this.matchId, ball, {
+          cycle: nextState.cycle,
+          cycleStartSeq,
+          lastSeq: nextState.lastSeq,
+          status: nextState.status
+        });
+      } catch (err) {
+        this.pausedUntil = Date.now() + this.retryPauseMs;
+        throw err;
+      }
+
+      this.cycleStartSeq = cycleStartSeq;
+      this.state = nextState;
+      this.deliveryIndex = deliveryIndex + 1;
+      this.pausedUntil = 0;
+
+      if (cycleRestarted && this.store.pruneCycles) {
+        await this.store.pruneCycles(this.matchId, nextState.cycle).catch((err: unknown) => {
+          logger.error({ err, matchId: this.matchId }, "Failed to prune old cycles");
+        });
+      }
+
+      const overCompleted = ball.isLegal && ball.ball === 6;
+      const inningsEnded =
+        nextState.status === "innings_break" ||
+        nextState.status === "completed";
+
+      if (this.onBallCommitted) {
+        await this.onBallCommitted({
+          matchId: this.matchId,
+          ball,
+          prevState,
+          nextState,
+          cycleStartSeq,
+          overCompleted,
+          inningsEnded,
+          cycleRestarted
+        });
+      }
+
+      return ball;
+    });
+  }
+}
