@@ -17,8 +17,9 @@
 
 - [x] **Phase 8: API base and first deploy** — Express 5 server (`apps/api/src/app.ts`) with `/api/health`, Helmet CSP, `64kb` body limit, Pino redacted logging, Zod validation middleware, safe JSON error handler (zero stack traces), graceful `SIGINT`/`SIGTERM` shutdown, SPA static serving of `apps/web/dist`, plus `Dockerfile` and `railway.json` (`sleepApplication: false`). Live host deployment requires user host credentials/env.
 
+- [x] **Phase 9: Auth and roles** — JWT auth (`HS256`), `requireAuth`, `requireRole`, `/api/auth/signup` (lowercased email, password 8+, ignores client `role`, `409` duplicate, no `passwordHash`), `/api/auth/login` (identical `401` for wrong email or password, `rate-limiter-flexible` 429 rate limit), Vite dev proxy `/api` & `/ws`, wired into `apps/api/src/index.ts`.
+
 ## Upcoming Phases
-- [ ] Phase 9: Auth and roles
 - [ ] Phase 10: Simulator
 - [ ] Phase 11: Match endpoints
 - [ ] Phase 12: WebSocket hub
