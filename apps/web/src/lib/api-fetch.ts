@@ -33,6 +33,22 @@ export async function parseErrorResponse(res: Response): Promise<HttpError> {
   );
 }
 
+export function formatHttpError(err: unknown, fallback: string): string {
+  if (!(err instanceof HttpError)) return fallback;
+  switch (err.status) {
+    case 401:
+      return err.message || "Please sign in to continue.";
+    case 409:
+      return err.message || "Predictions for this over are already locked.";
+    case 422:
+      return err.message || "Your message was blocked by moderation.";
+    case 429:
+      return err.message || "Too many requests. Please wait a moment and try again.";
+    default:
+      return err.message || fallback;
+  }
+}
+
 export async function apiRequest<T>(
   url: string,
   options: {

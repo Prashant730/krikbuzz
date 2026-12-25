@@ -7,8 +7,9 @@
 
 - [x] **Phase 3: Auth and live UI** — Login and Signup forms (`react-hook-form` + Zod v4 resolver), `AuthProvider`, `Scoreboard` (runs, wickets, overs, run rate, target, required rate, result), virtualised `BallFeed` (`react-virtuoso`) with commentary and `aria-live="polite"` announcer, MSW v3 handlers/fixtures, tests for form errors, loading, empty, long names, and `aria-live` updates.
 
+- [x] **Phase 4: Remaining UI** — Built `PredictPage`, `LeadersPage`, `ChatPage`, `AskPage`, `ConnectionBanner`, `useOnlineStatus`, and HTTP error formatting (401/409/422/429). Verified loading, empty, error, offline, reconnecting, locked prediction, plain-text XSS-safe chat, keyboard navigation, and axe + 360px layout across all routes.
+
 ## Upcoming Phases
-- [ ] Phase 4: Remaining UI
 - [ ] Phase 5: Cricket rules engine
 - [ ] Phase 6: Client logic
 - [ ] Phase 7: Database

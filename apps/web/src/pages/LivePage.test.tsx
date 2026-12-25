@@ -42,7 +42,9 @@ describe("LivePage and BallFeed", () => {
     expect(screen.getByText("168")).toBeInTheDocument();
     expect(screen.getByText("7.64")).toBeInTheDocument();
     expect(
-      screen.getByText("Kabir Sen launches Dev Malik cleanly over long-on for six.")
+      await screen.findByText(
+        "Kabir Sen launches Dev Malik cleanly over long-on for six."
+      )
     ).toBeInTheDocument();
   });
 

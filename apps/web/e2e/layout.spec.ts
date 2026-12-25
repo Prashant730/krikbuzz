@@ -74,6 +74,45 @@ for (const theme of ["light", "dark"] as const) {
       })
     );
 
+    await page.route("**/api/matches/*/leaderboard", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          entries: [
+            {
+              rank: 1,
+              userId: "u1",
+              name: "Riya Sharma",
+              points: 23,
+              exactHits: 2,
+              adjacentHits: 1,
+              totalScored: 4
+            }
+          ]
+        })
+      })
+    );
+    await page.route("**/api/matches/*/chat", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          messages: [
+            {
+              type: "chat",
+              id: "c1",
+              matchId: "demo-match",
+              userId: "u2",
+              name: "Arjun Nair",
+              text: "Great boundary!",
+              createdAt: "2026-12-26T12:00:05.000Z"
+            }
+          ]
+        })
+      })
+    );
+
     for (const route of ROUTES) {
       await page.goto(route);
       await expect(page.locator("h1")).toBeVisible();

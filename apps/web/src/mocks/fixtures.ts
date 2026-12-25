@@ -1,7 +1,10 @@
 import type {
   BallMessage,
+  ChatMessage,
   CommentaryMessage,
+  LeaderboardEntry,
   MatchSummary,
+  Prediction,
   User
 } from "@krikbuzz/shared";
 
@@ -164,3 +167,51 @@ export const MOCK_COMMENTARY: Record<number, CommentaryMessage> = {
     createdAt: "2026-12-26T12:00:06.000Z"
   }
 };
+
+export const MOCK_PREDICTIONS: Prediction[] = [
+  {
+    id: "pred-1",
+    matchId: "demo-match",
+    cycle: 1,
+    innings: 2,
+    over: 11,
+    bucket: "6-10",
+    actualRuns: 8,
+    points: 10,
+    status: "scored",
+    createdAt: "2026-12-26T11:58:00.000Z"
+  }
+];
+
+export const MOCK_LEADERBOARD: LeaderboardEntry[] = [
+  {
+    rank: 1,
+    userId: "user-1",
+    name: "Riya Sharma",
+    points: 23,
+    exactHits: 2,
+    adjacentHits: 1,
+    totalScored: 4
+  },
+  {
+    rank: 2,
+    userId: "user-2",
+    name: "Arjun Nair",
+    points: 13,
+    exactHits: 1,
+    adjacentHits: 1,
+    totalScored: 4
+  }
+];
+
+export const MOCK_CHAT: ChatMessage[] = [
+  {
+    type: "chat",
+    id: "chat-1",
+    matchId: "demo-match",
+    userId: "user-2",
+    name: "Arjun Nair",
+    text: "What a six over long-on!",
+    createdAt: "2026-12-26T12:00:05.000Z"
+  }
+];
