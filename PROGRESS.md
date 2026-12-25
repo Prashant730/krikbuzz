@@ -13,8 +13,9 @@
 
 - [x] **Phase 6: Client logic** — Built persisted Zustand `useAuthStore` (with `authNotice`), `apiRequest` (auto-logout on HTTP 401 when token was sent), pure `mergeBalls` (dedup, sort out-of-order, gap detection, cycle reset) + `buildWsUrl`, `useLiveMatch` (`partysocket/ws` URL rebuild on reconnect, gap HTTP refill, 2s polling fallback after repeated failures), and wrapped app in `QueryClientProvider`. Tested duplicate, out-of-order, gap, reconnect, polling, cycle reset, and 401 logout.
 
+- [x] **Phase 7: Database** — Prisma 6.19.3 schema (`User`, `Match`, `Ball`, `Commentary`, `Prediction`, `ChatMessage`, `Summary`) with unique constraints (`email`, `(matchId,seq)`, `(userId,matchId,cycle,innings,over)`), generated PostgreSQL migration SQL (`0001_init`), idempotent `seedDatabase` from env, and `pruneOldCycles` retaining the last 50 cycles (keeping all Predictions intact for cumulative leaderboard). Tested against real PostgreSQL DDL via `@electric-sql/pglite` (duplicate `23505` rejections, double seed, 50-cycle cutoff).
+
 ## Upcoming Phases
-- [ ] Phase 7: Database
 - [ ] Phase 8: API base and first deploy
 - [ ] Phase 9: Auth and roles
 - [ ] Phase 10: Simulator
@@ -40,3 +41,5 @@
 - **Design system & routing**: Used `react-router` v8, Tailwind CSS v4 CSS-first `@theme inline` tokens, `class-variance-authority`/`clsx`/`tailwind-merge` UI primitives, and `sonner` toasts synced to theme. High-contrast emerald primary (`#047857` light / `#10b981` dark) verified with `@axe-core/playwright`.
 - **Vitest projects**: Split root `vitest.config.ts` into `node` (`packages/*`, `apps/api`) and `web` (`jsdom` + `@testing-library/jest-dom/vitest`).
 - **MSW v3**: Uses `onUnhandledFrame: "bypass"` (renamed from `onUnhandledRequest` in v3).
+- **Prisma version & DB testing**: Pinned `prisma`/`@prisma/client` to `6.19.3` (avoiding 8.x/7.x mismatch). Local Postgres 18 requires user credentials in `apps/api/.env` (`DATABASE_URL`); automated DB schema tests run the real `0001_init/migration.sql` via `@electric-sql/pglite`.
+- **50-cycle retention**: `pruneOldCycles` deletes `Ball`, `Commentary`, and `Summary` rows older than the last 50 cycles while preserving `Prediction` rows so leaderboard totals span all cycles.

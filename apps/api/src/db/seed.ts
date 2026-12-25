@@ -1,0 +1,83 @@
+import "dotenv/config";
+import { DEMO_MATCH_ID, DEMO_MATCH_NAME, TEAM_A, TEAM_B } from "@krikbuzz/shared";
+import type { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { prisma } from "./client.js";
+
+export interface SeedEnv {
+  ADMIN_EMAIL: string;
+  ADMIN_PASSWORD: string;
+  ADMIN_NAME?: string;
+  MATCH_SEED?: string;
+}
+
+export async function seedDatabase(
+  db: Pick<PrismaClient, "user" | "match">,
+  env: SeedEnv
+): Promise<{ adminId: string; matchId: string }> {
+  const adminEmail = env.ADMIN_EMAIL.trim().toLowerCase();
+  if (!adminEmail || !env.ADMIN_PASSWORD) {
+    throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD are required to seed");
+  }
+  const adminName = env.ADMIN_NAME?.trim() || "Match Admin";
+  const matchSeed = env.MATCH_SEED?.trim() || "krikbuzz-demo-2026";
+  const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 10);
+
+  const admin = await db.user.upsert({
+    where: { email: adminEmail },
+    update: { name: adminName, role: "ADMIN" },
+    create: {
+      email: adminEmail,
+      name: adminName,
+      passwordHash,
+      role: "ADMIN"
+    }
+  });
+
+  const match = await db.match.upsert({
+    where: { id: DEMO_MATCH_ID },
+    update: {},
+    create: {
+      id: DEMO_MATCH_ID,
+      name: DEMO_MATCH_NAME,
+      teamA: TEAM_A.name,
+      teamB: TEAM_B.name,
+      seed: matchSeed,
+      status: "live",
+      cycle: 1,
+      cycleStartSeq: 0,
+      lastSeq: 0,
+      oversPerInnings: 20
+    }
+  });
+
+  return { adminId: admin.id, matchId: match.id };
+}
+
+const isMain =
+  process.argv[1] !== undefined &&
+  process.argv[1].replace(/\\/g, "/").endsWith("src/db/seed.ts");
+
+if (isMain) {
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.error("Set ADMIN_EMAIL and ADMIN_PASSWORD in .env before seeding.");
+    process.exit(1);
+  }
+  void seedDatabase(prisma, {
+    ADMIN_EMAIL: email,
+    ADMIN_PASSWORD: password,
+    ADMIN_NAME: process.env.ADMIN_NAME,
+    MATCH_SEED: process.env.MATCH_SEED
+  })
+    .then(async (res) => {
+      console.log(`Seeded admin=${res.adminId} match=${res.matchId}`);
+      await prisma.$disconnect();
+    })
+    .catch(async (err: unknown) => {
+      console.error(err);
+      await prisma.$disconnect();
+      process.exit(1);
+    });
+}
