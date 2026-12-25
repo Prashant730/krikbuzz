@@ -3,8 +3,9 @@
 ## Completed Phases
 - [x] **Phase 1: Setup and contracts** — pnpm workspace (`apps/web`, `apps/api`, `packages/shared`), strict TS (`5.9.3`), ESLint 10 flat config (`typescript-eslint` 8 type-checked), Vitest 5, GitHub Actions CI, `.env.example`, `AGENTS.md`, and complete Zod v4 contract schemas + tests in `packages/shared`.
 
+- [x] **Phase 2: Design system and layout** — Tailwind v4 CSS tokens with light/dark themes (`localStorage` + system fallback), `Button`/`Card` primitives, responsive app shell from `360px` (mobile bottom tabs + desktop header tabs) for Live, Predict, Chat, Ask, Leaders, Login, Signup, `App.test.tsx`, and Playwright + `@axe-core/playwright` E2E checks (0 overflow, 0 violations in light & dark at 360px and 1280px).
+
 ## Upcoming Phases
-- [ ] Phase 2: Design system and layout
 - [ ] Phase 3: Auth and live UI
 - [ ] Phase 4: Remaining UI
 - [ ] Phase 5: Cricket rules engine
@@ -32,3 +33,5 @@
 - **`BallsQuerySchema` / `WsQuerySchema`**: Strict non-negative integer parsing (`/^\d+$/` or integer number); missing/empty `since` maps to `0` for HTTP replay and `undefined` (live only) for WebSocket.
 - **Signup validation**: Emails trimmed and lowercased; unknown properties (such as `role`) are stripped by Zod.
 - **Local Postgres**: PostgreSQL 18 service (`postgresql-x64-18`) is installed and running locally for Phase 7+.
+- **Design system & routing**: Used `react-router` v8, Tailwind CSS v4 CSS-first `@theme inline` tokens, `class-variance-authority`/`clsx`/`tailwind-merge` UI primitives, and `sonner` toasts synced to theme. High-contrast emerald primary (`#047857` light / `#10b981` dark) verified with `@axe-core/playwright`.
+- **Vitest projects**: Split root `vitest.config.ts` into `node` (`packages/*`, `apps/api`) and `web` (`jsdom` + `@testing-library/jest-dom/vitest`).

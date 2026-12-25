@@ -11,7 +11,10 @@ export default tseslint.config(
       "playwright-report/**",
       "test-results/**",
       "eslint.config.mjs",
-      "vitest.config.ts"
+      "vitest.config.ts",
+      "apps/web/vite.config.ts",
+      "apps/web/playwright.config.ts",
+      "apps/web/e2e/**"
     ]
   },
   js.configs.recommended,
