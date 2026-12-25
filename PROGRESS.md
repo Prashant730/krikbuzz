@@ -15,8 +15,9 @@
 
 - [x] **Phase 7: Database** — Prisma 6.19.3 schema (`User`, `Match`, `Ball`, `Commentary`, `Prediction`, `ChatMessage`, `Summary`) with unique constraints (`email`, `(matchId,seq)`, `(userId,matchId,cycle,innings,over)`), generated PostgreSQL migration SQL (`0001_init`), idempotent `seedDatabase` from env, and `pruneOldCycles` retaining the last 50 cycles (keeping all Predictions intact for cumulative leaderboard). Tested against real PostgreSQL DDL via `@electric-sql/pglite` (duplicate `23505` rejections, double seed, 50-cycle cutoff).
 
+- [x] **Phase 8: API base and first deploy** — Express 5 server (`apps/api/src/app.ts`) with `/api/health`, Helmet CSP, `64kb` body limit, Pino redacted logging, Zod validation middleware, safe JSON error handler (zero stack traces), graceful `SIGINT`/`SIGTERM` shutdown, SPA static serving of `apps/web/dist`, plus `Dockerfile` and `railway.json` (`sleepApplication: false`). Live host deployment requires user host credentials/env.
+
 ## Upcoming Phases
-- [ ] Phase 8: API base and first deploy
 - [ ] Phase 9: Auth and roles
 - [ ] Phase 10: Simulator
 - [ ] Phase 11: Match endpoints

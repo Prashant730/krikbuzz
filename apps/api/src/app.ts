@@ -1,0 +1,82 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import express, { type Express, type Router } from "express";
+import helmet from "helmet";
+import { pinoHttp } from "pino-http";
+import { logger } from "./lib/logger.js";
+import { errorHandler } from "./middleware/error-handler.js";
+
+export interface CreateAppOptions {
+  apiRouter?: Router;
+  webDistDir?: string;
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
+  const app = express();
+  app.disable("x-powered-by");
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          connectSrc: ["'self'", "ws:", "wss:"],
+          imgSrc: ["'self'", "data:"],
+          fontSrc: ["'self'", "data:"]
+        }
+      }
+    })
+  );
+
+  app.use(
+    pinoHttp({
+      logger,
+      autoLogging: process.env.NODE_ENV !== "test"
+    })
+  );
+
+  app.use(express.json({ limit: "64kb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  if (options.apiRouter) {
+    app.use("/api", options.apiRouter);
+  }
+
+  app.use("/api", (_req, res) => {
+    res.status(404).json({
+      error: {
+        code: "NOT_FOUND",
+        message: "API route not found"
+      }
+    });
+  });
+
+  const webDistDir = options.webDistDir ?? path.resolve(import.meta.dirname, "../../web/dist");
+  if (existsSync(webDistDir)) {
+    app.use(express.static(webDistDir));
+    app.use((req, res, next) => {
+      if (req.method !== "GET") {
+        next();
+        return;
+      }
+      res.sendFile(path.join(webDistDir, "index.html"));
+    });
+  }
+
+  app.use((_req, res) => {
+    res.status(404).json({
+      error: {
+        code: "NOT_FOUND",
+        message: "Route not found"
+      }
+    });
+  });
+
+  app.use(errorHandler);
+  return app;
+}
