@@ -9,8 +9,9 @@
 
 - [x] **Phase 4: Remaining UI** — Built `PredictPage`, `LeadersPage`, `ChatPage`, `AskPage`, `ConnectionBanner`, `useOnlineStatus`, and HTTP error formatting (401/409/422/429). Verified loading, empty, error, offline, reconnecting, locked prediction, plain-text XSS-safe chat, keyboard navigation, and axe + 360px layout across all routes.
 
+- [x] **Phase 5: Cricket rules engine** — Pure `applyBall(state, ball)`, `replayBalls`, `startSecondInnings`, `getEligibleBowlers`, `toScoreSummary`, `calculateRunRate`/`formatOvers` and fictional squads (`TEAM_A` Mumbai Meteors, `TEAM_B` Bengaluru Bolts) in `packages/shared`. Tested all rules (wide, no-ball, bye, leg bye, strike swaps, free hit, run out, caught/bowled/lbw/stumped, max 4 overs & no consecutive overs, all out, 20 overs, target reached, tie, run rate 0).
+
 ## Upcoming Phases
-- [ ] Phase 5: Cricket rules engine
 - [ ] Phase 6: Client logic
 - [ ] Phase 7: Database
 - [ ] Phase 8: API base and first deploy
