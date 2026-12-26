@@ -105,7 +105,7 @@ export function ChatPage({ connectionStatus }: ChatPageProps) {
   return (
     <section aria-labelledby="chat-heading" className="space-y-4">
       <div className="space-y-1">
-        <h1 id="chat-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
+        <h1 id="chat-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
           Match Chat
         </h1>
         <p className="text-sm text-muted-foreground">

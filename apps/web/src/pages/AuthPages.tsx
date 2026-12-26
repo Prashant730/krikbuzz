@@ -50,7 +50,7 @@ export function LoginPage() {
   return (
     <section aria-labelledby="login-heading" className="mx-auto max-w-md space-y-4">
       <div className="space-y-1">
-        <h1 id="login-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
+        <h1 id="login-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
           Sign in
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -162,7 +162,7 @@ export function SignupPage() {
   return (
     <section aria-labelledby="signup-heading" className="mx-auto max-w-md space-y-4">
       <div className="space-y-1">
-        <h1 id="signup-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
+        <h1 id="signup-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
           Create account
         </h1>
         <p className="text-sm text-muted-foreground">

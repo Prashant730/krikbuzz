@@ -3,16 +3,16 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex shrink-0 items-center justify-center rounded-full border-2 border-border px-2.5 py-0.5 text-xs font-bold tabular-nums",
+  "inline-flex shrink-0 items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums",
   {
     variants: {
       variant: {
-        default: "bg-[var(--lilac)] text-[#16121f]",
-        primary: "bg-[var(--mint)] text-[#16121f]",
-        four: "bg-[var(--lilac)] text-[#16121f]",
-        six: "bg-[var(--lime)] text-[#16121f]",
-        wicket: "bg-[var(--pink)] text-[#16121f]",
-        outline: "bg-card text-foreground"
+        default: "bg-[#f5b700] text-[#0b1f3a]",
+        primary: "bg-[#057a55] text-white",
+        four: "bg-[#1d4ed8] text-white",
+        six: "bg-[#057a55] text-white",
+        wicket: "bg-[#c8102e] text-white",
+        outline: "bg-muted text-foreground border border-border"
       }
     },
     defaultVariants: {

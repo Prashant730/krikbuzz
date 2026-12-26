@@ -146,7 +146,7 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
   return (
     <section aria-labelledby="predict-heading" className="space-y-4">
       <div className="space-y-1">
-        <h1 id="predict-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
+        <h1 id="predict-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
           Over Predictions
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -243,10 +243,10 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
                           <label
                             key={option.value}
                             className={cn(
-                              "flex cursor-pointer items-center justify-center rounded-full border-2 px-2 py-2.5 text-center text-xs font-black transition-all has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                              "flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2.5 text-center text-xs font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                               selected
-                                ? "border-border bg-[var(--lime)] text-[#16121f] shadow-[2px_2px_0_0_var(--shadow-color)]"
-                                : "border-border bg-card text-foreground hover:bg-[var(--lilac-surface)]",
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-card text-foreground hover:bg-muted",
                               (isLocked || status === "offline") &&
                                 "cursor-not-allowed opacity-60"
                             )}

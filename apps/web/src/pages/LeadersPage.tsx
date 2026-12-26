@@ -12,17 +12,10 @@ import {
   useOnlineStatus,
   type ConnectionState
 } from "@/lib/use-online-status";
-import { cn } from "@/lib/utils";
 
 interface LeadersPageProps {
   connectionStatus?: ConnectionState;
 }
-
-const PODIUM_SURFACES = [
-  "bg-[var(--lime)] text-[#16121f]",
-  "bg-[var(--soft-pink)] text-[#16121f]",
-  "bg-[var(--lilac)] text-[#16121f]"
-] as const;
 
 export function LeadersPage({ connectionStatus }: LeadersPageProps) {
   const status = useOnlineStatus(connectionStatus);
@@ -61,19 +54,16 @@ export function LeadersPage({ connectionStatus }: LeadersPageProps) {
     return () => controller.abort();
   }, [loadLeaderboard]);
 
-  const topThree = entries.slice(0, 3);
-  const rest = entries.slice(3);
-
   return (
-    <section aria-labelledby="leaders-heading" className="space-y-5">
+    <section aria-labelledby="leaders-heading" className="space-y-4">
       <div className="space-y-1">
         <h1
           id="leaders-heading"
-          className="text-2xl font-black lowercase tracking-tight sm:text-3xl"
+          className="text-xl font-bold tracking-tight sm:text-2xl"
         >
           Leaderboard
         </h1>
-        <p className="text-sm font-medium text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Cumulative prediction points across all match cycles.
         </p>
       </div>
@@ -86,7 +76,7 @@ export function LeadersPage({ connectionStatus }: LeadersPageProps) {
             {[1, 2, 3].map((row) => (
               <div
                 key={row}
-                className="h-10 animate-pulse rounded-full bg-muted"
+                className="h-9 animate-pulse rounded-lg bg-muted"
               />
             ))}
           </CardContent>
@@ -96,7 +86,7 @@ export function LeadersPage({ connectionStatus }: LeadersPageProps) {
       {!loading && error && (
         <Card>
           <CardContent className="space-y-3 p-4" role="alert">
-            <p className="text-sm font-bold text-foreground">{error}</p>
+            <p className="text-sm text-destructive">{error}</p>
             <Button
               variant="outline"
               size="sm"
@@ -109,97 +99,55 @@ export function LeadersPage({ connectionStatus }: LeadersPageProps) {
       )}
 
       {!loading && !error && entries.length === 0 && (
-        <Card className="bg-[var(--lilac-surface)]">
-          <CardContent className="p-6 text-center text-sm font-bold text-foreground">
+        <Card>
+          <CardContent className="p-6 text-center text-sm text-muted-foreground">
             No scored predictions yet. Be the first on the board!
           </CardContent>
         </Card>
       )}
 
-      {!loading && !error && topThree.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {topThree.map((entry, idx) => (
-            <article
-              key={entry.userId}
-              className={cn(
-                "flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#16121f] p-4 neo-card",
-                PODIUM_SURFACES[idx] ?? "bg-[var(--butter)] text-[#16121f]"
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#16121f] bg-[#fffdf5] text-sm font-black text-[#16121f]">
-                  {entry.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="rounded-full border-2 border-[#16121f] bg-[#16121f] px-3 py-0.5 text-xs font-black tabular-nums text-[#d4ff4f]">
-                  #{entry.rank}
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <h2 className="truncate text-lg font-black tracking-tight">
-                  {entry.name}
-                </h2>
-                <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-bold">
-                  <span className="rounded-full border-2 border-[#16121f] bg-[#fffdf5] px-2.5 py-0.5 tabular-nums">
-                    exact {entry.exactHits}
-                  </span>
-                  <span className="rounded-full border-2 border-[#16121f] bg-[#fffdf5] px-2.5 py-0.5 tabular-nums">
-                    adj {entry.adjacentHits}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-full border-2 border-[#16121f] bg-[var(--pink)] px-4 py-1.5 text-xs font-black text-[#16121f]">
-                <span className="lowercase">total pts</span>
-                <span className="text-base tabular-nums">{entry.points}</span>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      {!loading && !error && rest.length > 0 && (
+      {!loading && !error && entries.length > 0 && (
         <Card>
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">
-                Additional fan prediction rankings
+                Fan prediction leaderboard ranked by points
               </caption>
-              <thead className="border-b-2 border-border bg-muted text-xs font-extrabold uppercase text-foreground">
+              <thead className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-3 py-2.5">
+                  <th scope="col" className="px-4 py-2.5">
                     #
                   </th>
-                  <th scope="col" className="px-3 py-2.5">
+                  <th scope="col" className="px-4 py-2.5">
                     Fan
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
+                  <th scope="col" className="px-4 py-2.5 text-right">
                     Exact
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
+                  <th scope="col" className="px-4 py-2.5 text-right">
                     Adj
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
+                  <th scope="col" className="px-4 py-2.5 text-right">
                     Pts
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y-2 divide-border/20">
-                {rest.map((entry) => (
+              <tbody className="divide-y divide-border">
+                {entries.map((entry) => (
                   <tr key={entry.userId}>
-                    <td className="px-3 py-2.5 font-black tabular-nums">
+                    <td className="px-4 py-3 font-bold tabular-nums">
                       {entry.rank}
                     </td>
-                    <td className="max-w-[160px] truncate px-3 py-2.5 font-bold">
+                    <td className="max-w-[180px] truncate px-4 py-3 font-semibold">
                       {entry.name}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
                       {entry.exactHits}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
                       {entry.adjacentHits}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-black tabular-nums">
+                    <td className="px-4 py-3 text-right font-bold tabular-nums text-primary">
                       {entry.points}
                     </td>
                   </tr>

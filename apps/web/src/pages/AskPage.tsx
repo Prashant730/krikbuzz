@@ -105,7 +105,7 @@ export function AskPage({ connectionStatus }: AskPageProps) {
   return (
     <section aria-labelledby="ask-heading" className="space-y-4">
       <div className="space-y-1">
-        <h1 id="ask-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
+        <h1 id="ask-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
           Ask the Match
         </h1>
         <p className="text-sm text-muted-foreground">

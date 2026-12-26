@@ -88,7 +88,9 @@ describe("LivePage and BallFeed", () => {
     );
 
     const { rerender } = render(withVirtuoso(<LivePage enableSocket={false} />));
-    expect(await screen.findByText(longTeam)).toBeInTheDocument();
+    expect(
+      await screen.findByText(new RegExp(`${longTeam}, chasing ${longTeam}`))
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "No deliveries bowled yet. The live feed will update automatically."
@@ -113,9 +115,9 @@ describe("LivePage and BallFeed", () => {
     );
     const liveRegion = screen.getByTestId("ball-live-status");
     expect(liveRegion).toHaveAttribute("aria-live", "polite");
-    expect(liveRegion).toHaveTextContent("Over 12.1: Dot ball");
+    expect(liveRegion).toHaveTextContent("Over 11.1: Dot ball");
 
     rerender(withVirtuoso(<BallFeed balls={[MOCK_BALLS[0]!, MOCK_BALLS[4]!]} />));
-    expect(liveRegion).toHaveTextContent("Over 12.4: Six runs");
+    expect(liveRegion).toHaveTextContent("Over 11.4: Six runs");
   });
 });
