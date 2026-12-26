@@ -31,8 +31,9 @@
 
 - [x] **Phase 15: AI commentary** — `CommentaryService` with 12-ball batch pre-generation, SHA-256 ball-data hash LRU cache, Groq (`reasoning_effort: "low"`) → Gemini → template chain, `opossum` circuit breakers, `3s` timeout, exponential `429` backoff, token logging, strict line validation (≤15 words, rejects numbers/names not in ball data), and non-blocking `getCommentaryNow` (template now, AI async). Tested batching, cache reuse across cycles, validation, timeout, 429 backoff, breaker, and non-blocking miss.
 
+- [x] **Phase 16: Ask the match** — Keyword-first + strict `{intent,player}` LLM fallback classifier covering all 14 intents (`score`, `run_rate`, `target`, `required_rate`, `top_scorer`, `top_wicket_taker`, `batter`, `bowler`, `fours`, `sixes`, `extras`, `last_over`, `last_wicket`, `partnership`), fixed-sentence code computation, prompt-injection & prediction refusals, and per-user `429` rate limit. Tested all 14 intents, ties, unknown player, no data, `"Who will win?"`, prompt injection, AI down, and rate limiting.
+
 ## Upcoming Phases
-- [ ] Phase 16: Ask the match
 - [ ] Phase 17: Innings summary
 - [ ] Phase 18: Redis scaling
 - [ ] Phase 19: Bonus
