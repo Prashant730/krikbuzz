@@ -27,8 +27,9 @@
 
 - [x] **Phase 13: Predictions and leaderboard** — `scoring.ts` (`0-5`/`6-10`/`11+` exact 10 / adjacent 3 / else 0, `getAllowedPredictionTarget`, cumulative `buildLeaderboard`), `routes/predictions.ts` (ball-queue lock check, duplicate 409, `recoverUnscoredOvers` + void shortened over), and `predictions-repo.ts` (transactional idempotent `pending`-guarded scoring). Tested 5/6/10/11 boundaries, late 409, two-tab race → 1 row, void over, rescoring no-op, and leaderboard broadcast.
 
+- [x] **Phase 14: Chat and moderation** — Ordered pipeline: `5/10s` rate limit (`429`), length `1–300`, normalisation (whitespace, zero-width, leetspeak, repeats), `obscenity` + Hinglish list, `lru-cache`, Groq moderation (`3s` timeout, local fallback on AI failure), `422` never stored/sent, plus `mergeChatMessages` dedup wired into `ChatPage`. Tested sixth message, disguised/Hinglish abuse, `"Kohli killed it"` allowed, AI down, cache hit, and dedup.
+
 ## Upcoming Phases
-- [ ] Phase 14: Chat and moderation
 - [ ] Phase 15: AI commentary
 - [ ] Phase 16: Ask the match
 - [ ] Phase 17: Innings summary

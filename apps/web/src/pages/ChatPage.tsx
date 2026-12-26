@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import { useAuth } from "@/lib/auth-context";
+import { mergeChatMessages } from "@/lib/chat-dedup";
 import {
   useOnlineStatus,
   type ConnectionState
@@ -94,7 +95,7 @@ export function ChatPage({ connectionStatus }: ChatPageProps) {
         }
       );
       const created = ChatMessageSchema.parse(raw);
-      setMessages((prev) => [...prev, created]);
+      setMessages((prev) => mergeChatMessages(prev, [created]));
       reset();
     } catch (err) {
       setSendError(formatHttpError(err, "Could not send message."));
