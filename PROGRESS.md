@@ -21,8 +21,9 @@
 
 - [x] **Phase 10: Simulator** — Deterministic `seedrandom("${seed}:${innings}:${deliveryIndex}")` generator with exact outcome & wicket weights, free-hit guard, DB restore via `replayBalls`, single `PQueue({ concurrency: 1 })` queue for timer + manual ticks, pause-and-retry on DB failure, cycle rollover (`cycleStartSeq` advances, `seq` never resets, calls `pruneOldCycles`), and admin `POST /api/matches/:id/simulate`. Tested determinism, restart recovery, concurrency dedup, DB failure retry, two full cycles, and invalid outcome 400.
 
+- [x] **Phase 11: Match endpoints** — Added `GET /api/matches` (derived live `score`, `cycleStartSeq`, `lastSeq` from persisted balls) and `GET /api/matches/:id/balls?since=<seq>` (strict query validation, missing defaults to `0`, invalid `400`, unknown match `404`, strictly ascending `seq` order).
+
 ## Upcoming Phases
-- [ ] Phase 11: Match endpoints
 - [ ] Phase 12: WebSocket hub
 - [ ] Phase 13: Predictions and leaderboard
 - [ ] Phase 14: Chat and moderation
