@@ -145,6 +145,10 @@ export class MatchSimulator {
     await this.queue.onIdle();
   }
 
+  runInQueue<T>(fn: () => Promise<T>): Promise<T> {
+    return this.queue.add(fn);
+  }
+
   tick(forcedOutcome?: SimulateOutcome): Promise<BallMessage | null> {
     return this.queue.add(async () => {
       if (!this.state) {

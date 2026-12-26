@@ -25,8 +25,9 @@
 
 - [x] **Phase 12: WebSocket hub** — `ws`-based `WsHub` (`/ws?matchId=<id>&since=<seq>`): subscribe-and-buffer replay with duplicate-ball drop, live-only when `since` omitted, 30s ping/pong sweep dropping dead sockets and >1 MB buffered clients, close code `4404` for unknown match. Tested ball-during-replay, reconnect gaplessness, and 50 concurrent clients receiving balls within 1s (<150ms).
 
+- [x] **Phase 13: Predictions and leaderboard** — `scoring.ts` (`0-5`/`6-10`/`11+` exact 10 / adjacent 3 / else 0, `getAllowedPredictionTarget`, cumulative `buildLeaderboard`), `routes/predictions.ts` (ball-queue lock check, duplicate 409, `recoverUnscoredOvers` + void shortened over), and `predictions-repo.ts` (transactional idempotent `pending`-guarded scoring). Tested 5/6/10/11 boundaries, late 409, two-tab race → 1 row, void over, rescoring no-op, and leaderboard broadcast.
+
 ## Upcoming Phases
-- [ ] Phase 13: Predictions and leaderboard
 - [ ] Phase 14: Chat and moderation
 - [ ] Phase 15: AI commentary
 - [ ] Phase 16: Ask the match
