@@ -14,7 +14,8 @@ export default tseslint.config(
       "vitest.config.ts",
       "apps/web/vite.config.ts",
       "apps/web/playwright.config.ts",
-      "apps/web/e2e/**"
+      "apps/web/e2e/**",
+      "apps/api/scripts/**"
     ]
   },
   js.configs.recommended,

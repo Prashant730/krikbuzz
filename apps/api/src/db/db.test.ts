@@ -15,7 +15,7 @@ let pg: PGlite;
 
 beforeEach(async () => {
   pg = new PGlite();
-  const rawSql = readFileSync(migrationPath, "utf8").replace(/^\uFEFF/, "");
+  const rawSql = readFileSync(migrationPath, "utf8");
   await pg.exec(rawSql);
 });
 
