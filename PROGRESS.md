@@ -29,8 +29,9 @@
 
 - [x] **Phase 14: Chat and moderation** — Ordered pipeline: `5/10s` rate limit (`429`), length `1–300`, normalisation (whitespace, zero-width, leetspeak, repeats), `obscenity` + Hinglish list, `lru-cache`, Groq moderation (`3s` timeout, local fallback on AI failure), `422` never stored/sent, plus `mergeChatMessages` dedup wired into `ChatPage`. Tested sixth message, disguised/Hinglish abuse, `"Kohli killed it"` allowed, AI down, cache hit, and dedup.
 
+- [x] **Phase 15: AI commentary** — `CommentaryService` with 12-ball batch pre-generation, SHA-256 ball-data hash LRU cache, Groq (`reasoning_effort: "low"`) → Gemini → template chain, `opossum` circuit breakers, `3s` timeout, exponential `429` backoff, token logging, strict line validation (≤15 words, rejects numbers/names not in ball data), and non-blocking `getCommentaryNow` (template now, AI async). Tested batching, cache reuse across cycles, validation, timeout, 429 backoff, breaker, and non-blocking miss.
+
 ## Upcoming Phases
-- [ ] Phase 15: AI commentary
 - [ ] Phase 16: Ask the match
 - [ ] Phase 17: Innings summary
 - [ ] Phase 18: Redis scaling
