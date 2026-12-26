@@ -54,9 +54,9 @@ export async function seedDatabase(
   return { adminId: admin.id, matchId: match.id };
 }
 
+const entryPath = process.argv[1]?.replace(/\\/g, "/") ?? "";
 const isMain =
-  process.argv[1] !== undefined &&
-  process.argv[1].replace(/\\/g, "/").endsWith("src/db/seed.ts");
+  entryPath.endsWith("src/db/seed.ts") || entryPath.endsWith("dist/db/seed.js");
 
 if (isMain) {
   const email = process.env.ADMIN_EMAIL;

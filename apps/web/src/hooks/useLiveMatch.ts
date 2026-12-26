@@ -1,6 +1,11 @@
 import {
   BallsResponseSchema,
+  createInitialMatchState,
   MatchesResponseSchema,
+  replayBalls,
+  TEAM_A,
+  TEAM_B,
+  toScoreSummary,
   WsMessageSchema,
   type BallMessage,
   type ChatMessage,
@@ -10,7 +15,7 @@ import {
   type SummaryWsMessage
 } from "@krikbuzz/shared";
 import ReconnectingWebSocket from "partysocket/ws";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest, formatHttpError, getWsBaseUrl } from "@/lib/api-fetch";
 import { buildWsUrl, mergeBalls, type BallBufferState } from "@/lib/match-state";
 import type { ConnectionState } from "@/lib/use-online-status";
@@ -267,8 +272,32 @@ export function useLiveMatch(
     setAttempt((n) => n + 1);
   }, []);
 
+  const liveMatch = useMemo<MatchSummary | null>(() => {
+    if (!match) return null;
+    if (buffer.balls.length === 0) return match;
+    try {
+      const base = createInitialMatchState({
+        teamA: TEAM_A,
+        teamB: TEAM_B,
+        cycle: buffer.cycle,
+        oversPerInnings: match.oversPerInnings,
+        lastSeq: match.cycleStartSeq
+      });
+      const replayed = replayBalls(base, buffer.balls);
+      return {
+        ...match,
+        cycle: buffer.cycle,
+        lastSeq: buffer.lastSeq,
+        status: replayed.status,
+        score: toScoreSummary(replayed)
+      };
+    } catch {
+      return match;
+    }
+  }, [match, buffer]);
+
   return {
-    match,
+    match: liveMatch,
     balls: buffer.balls,
     commentaryBySeq: externalCommentary
       ? { ...externalCommentary, ...commentaryBySeq }

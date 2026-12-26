@@ -1,5 +1,6 @@
 import type { BallMessage } from "@krikbuzz/shared";
-import webPush, { type PushSubscription } from "web-push";
+import * as webPush from "web-push";
+import type { PushSubscription } from "web-push";
 
 export interface PushSender {
   sendNotification(sub: PushSubscription, payload: string): Promise<unknown>;

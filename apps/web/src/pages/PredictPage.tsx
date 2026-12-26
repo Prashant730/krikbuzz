@@ -31,6 +31,12 @@ function getNextTargetOver(match: MatchSummary): {
   innings: number;
   over: number;
 } {
+  if (match.score.status === "completed") {
+    return { innings: 1, over: 1 };
+  }
+  if (match.score.status === "innings_break") {
+    return { innings: 2, over: 1 };
+  }
   const completedOvers = Math.floor(match.score.legalBalls / 6);
   const currentOver = Math.min(match.oversPerInnings, completedOvers + 1);
   if (currentOver < match.oversPerInnings) {
