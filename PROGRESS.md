@@ -33,8 +33,9 @@
 
 - [x] **Phase 16: Ask the match** — Keyword-first + strict `{intent,player}` LLM fallback classifier covering all 14 intents (`score`, `run_rate`, `target`, `required_rate`, `top_scorer`, `top_wicket_taker`, `batter`, `bowler`, `fours`, `sixes`, `extras`, `last_over`, `last_wicket`, `partnership`), fixed-sentence code computation, prompt-injection & prediction refusals, and per-user `429` rate limit. Tested all 14 intents, ties, unknown player, no data, `"Who will win?"`, prompt injection, AI down, and rate limiting.
 
+- [x] **Phase 17: Innings summary** — `SummaryService` (`summary.ts`, `summary-repo.ts`): code extracts 3 highlights (top score, best bowling, biggest over); AI only phrases them with 3s timeout and template fallback; single-flight + unique `(matchId, cycle, innings)` guarantees once-only generation. Tested all out, chase won, AI down, and no duplicates.
+
 ## Upcoming Phases
-- [ ] Phase 17: Innings summary
 - [ ] Phase 18: Redis scaling
 - [ ] Phase 19: Bonus
 - [ ] Phase 20: QA and delivery
