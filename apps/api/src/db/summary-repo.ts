@@ -35,6 +35,19 @@ export function createPrismaSummaryRepo(
       });
       return row ? toSummaryMessage(row) : null;
     },
+    async findByContent(matchId, innings, highlights) {
+      const target = JSON.stringify(highlights);
+      const rows = await db.summary.findMany({
+        where: { matchId, innings },
+        orderBy: { createdAt: "desc" }
+      });
+      for (const row of rows) {
+        if (JSON.stringify(row.highlights) === target) {
+          return { text: row.text, source: row.source };
+        }
+      }
+      return null;
+    },
     async save(summary) {
       const row = await db.summary.create({
         data: {

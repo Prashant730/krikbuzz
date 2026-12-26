@@ -15,6 +15,19 @@ function makeMemorySummaryRepo() {
   const repo: SummaryRepo = {
     find: (matchId, cycle, innings) =>
       Promise.resolve(store.get(`${matchId}:${cycle}:${innings}`) ?? null),
+    findByContent: (matchId, innings, highlights) => {
+      const target = JSON.stringify(highlights);
+      for (const s of store.values()) {
+        if (
+          s.matchId === matchId &&
+          s.innings === innings &&
+          JSON.stringify(s.highlights) === target
+        ) {
+          return Promise.resolve({ text: s.text, source: s.source });
+        }
+      }
+      return Promise.resolve(null);
+    },
     save: (summary) => {
       saveCalls += 1;
       const key = `${summary.matchId}:${summary.cycle}:${summary.innings}`;
@@ -167,5 +180,27 @@ describe("SummaryService", () => {
     expect(b).toEqual(c);
     expect(phraser).toHaveBeenCalledTimes(1);
     expect(mem.getSaveCalls()).toBe(1);
+  });
+
+  it("reuses cached summary text by content across cycles without calling AI again", async () => {
+    const mem = makeMemorySummaryRepo();
+    const phraser = vi.fn(() =>
+      Promise.resolve("Cached AI phrasing for repeated innings.")
+    );
+    const service = new SummaryService({ repo: mem.repo, aiPhraser: phraser });
+
+    const cycle1 = makeAllOutInnings1();
+    const s1 = await service.generateOnce("m1", cycle1, 1);
+    expect(s1.source).toBe("ai");
+    expect(phraser).toHaveBeenCalledTimes(1);
+
+    const cycle2 = { ...cycle1, cycle: 2 };
+    const s2 = await service.generateOnce("m1", cycle2, 1);
+    expect(s2.cycle).toBe(2);
+    expect(s2.source).toBe("ai");
+    expect(s2.text).toBe(s1.text);
+    // AI MUST NOT be called again for identical innings highlights in cycle 2
+    expect(phraser).toHaveBeenCalledTimes(1);
+    expect(mem.getSaveCalls()).toBe(2);
   });
 });

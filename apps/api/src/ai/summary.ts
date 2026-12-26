@@ -12,6 +12,11 @@ export interface SummaryRepo {
     cycle: number,
     innings: 1 | 2
   ): Promise<SummaryWsMessage | null>;
+  findByContent?(
+    matchId: string,
+    innings: 1 | 2,
+    highlights: readonly [string, string, string]
+  ): Promise<Pick<SummaryWsMessage, "text" | "source"> | null>;
   save(summary: SummaryWsMessage): Promise<SummaryWsMessage>;
 }
 
@@ -158,7 +163,14 @@ export class SummaryService {
     let text = buildTemplateSummary(headline, highlights);
     let source: "ai" | "template" = "template";
 
-    if (this.aiPhraser) {
+    const cachedByContent = this.repo.findByContent
+      ? await this.repo.findByContent(matchId, innings, highlights)
+      : null;
+
+    if (cachedByContent) {
+      text = cachedByContent.text;
+      source = cachedByContent.source;
+    } else if (this.aiPhraser) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.timeoutMs);
       try {

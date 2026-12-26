@@ -14,6 +14,7 @@ import {
 import { createPrismaAuthRepo } from "./db/auth-repo.js";
 import { createPrismaChatRepo } from "./db/chat-repo.js";
 import { prisma } from "./db/client.js";
+import { createPrismaCommentaryRepo } from "./db/commentary-repo.js";
 import { createPrismaMatchesRepo } from "./db/matches-repo.js";
 import { createPrismaPredictionsRepo } from "./db/predictions-repo.js";
 import { createPrismaSummaryRepo } from "./db/summary-repo.js";
@@ -45,6 +46,7 @@ async function main() {
   const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
   const matchesRepo = createPrismaMatchesRepo(prisma);
+  const commentaryRepo = createPrismaCommentaryRepo(prisma);
   const summaryRepo = createPrismaSummaryRepo(prisma);
   const { bus, redisClient } = await createRealtimeBus({
     redisUrl: process.env.REDIS_URL,
@@ -67,6 +69,7 @@ async function main() {
     simulatorStore: createPrismaSimulatorStore(prisma),
     predictionsRepo: createPrismaPredictionsRepo(prisma),
     chatRepo: createPrismaChatRepo(prisma),
+    commentaryRepo,
     summaryRepo,
     bus,
     moderator: new ChatModerator({
@@ -75,6 +78,8 @@ async function main() {
         : undefined
     }),
     commentaryService: new CommentaryService({
+      repo: commentaryRepo,
+      matchId: DEMO_MATCH_ID,
       groqProvider: groqKey
         ? createGroqCommentaryProvider({ apiKey: groqKey, model: groqModel })
         : undefined,

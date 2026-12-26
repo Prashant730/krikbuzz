@@ -161,4 +161,38 @@ describe("CommentaryService", () => {
     expect(asyncUpdates).toHaveLength(1);
     expect(asyncUpdates[0]!.source).toBe("ai");
   });
+
+  it("hydrates cached AI lines from repo across restart and does not call AI again", async () => {
+    const dbCache = new Map<string, string>();
+    const repo = {
+      loadCachedByHash: () => Promise.resolve(new Map(dbCache)),
+      save: (_matchId: string, msg: CommentaryMessage, hash: string) => {
+        if (msg.source === "ai") dbCache.set(hash, msg.text);
+        return Promise.resolve();
+      }
+    };
+
+    const groq1 = vi.fn((balls: readonly BallMessage[]) =>
+      Promise.resolve({
+        lines: [`${balls[0]!.striker} cracks 4 off ${balls[0]!.bowler}.`]
+      })
+    );
+    const s1 = new CommentaryService({ repo, matchId: "m1", groqProvider: groq1 });
+    const ball = makeBall(1, 4);
+    s1.getCommentaryNow(ball);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(groq1).toHaveBeenCalledTimes(1);
+    expect(dbCache.size).toBe(1);
+
+    // Simulated restart: fresh instance hydrates from Postgres repo
+    const groq2 = vi.fn(() =>
+      Promise.resolve({ lines: ["Should never be called"] })
+    );
+    const s2 = new CommentaryService({ repo, matchId: "m1", groqProvider: groq2 });
+    const hydrated = await s2.hydrateCache("m1");
+    expect(hydrated).toBe(1);
+    const afterRestart = s2.getCommentaryNow({ ...ball, seq: 99, cycle: 2 });
+    expect(afterRestart.source).toBe("ai");
+    expect(groq2).not.toHaveBeenCalled();
+  });
 });

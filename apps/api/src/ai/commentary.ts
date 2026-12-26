@@ -241,9 +241,16 @@ interface ProviderState {
   backoffMs: number;
 }
 
+export interface CommentaryRepo {
+  loadCachedByHash(matchId: string, limit?: number): Promise<Map<string, string>>;
+  save(matchId: string, msg: CommentaryMessage, ballHash: string): Promise<void>;
+}
+
 export interface CommentaryServiceOptions {
   groqProvider?: CommentaryProviderFn;
   geminiProvider?: CommentaryProviderFn;
+  repo?: CommentaryRepo;
+  matchId?: string;
   timeoutMs?: number;
   baseBackoffMs?: number;
   breakerVolumeThreshold?: number;
@@ -265,6 +272,8 @@ export class CommentaryService {
   private readonly providers: ProviderState[] = [];
   private readonly baseBackoffMs: number;
   private readonly knownNames: readonly string[];
+  private readonly repo?: CommentaryRepo;
+  private readonly matchId?: string;
   private readonly onTokens?: CommentaryServiceOptions["onTokens"];
   private readonly onAsyncCommentary?: CommentaryServiceOptions["onAsyncCommentary"];
 
@@ -272,6 +281,8 @@ export class CommentaryService {
     const timeoutMs = options.timeoutMs ?? 3000;
     this.baseBackoffMs = options.baseBackoffMs ?? 2000;
     this.knownNames = options.knownNames ?? ALL_PLAYER_NAMES;
+    this.repo = options.repo;
+    this.matchId = options.matchId;
     this.onTokens = options.onTokens;
     this.onAsyncCommentary = options.onAsyncCommentary;
 
@@ -303,6 +314,15 @@ export class CommentaryService {
     // Strict order: Groq -> Gemini -> template
     addProvider("groq", options.groqProvider);
     addProvider("gemini", options.geminiProvider);
+  }
+
+  async hydrateCache(matchId = this.matchId): Promise<number> {
+    if (!this.repo || !matchId) return 0;
+    const entries = await this.repo.loadCachedByHash(matchId);
+    for (const [hash, text] of entries.entries()) {
+      this.cache.set(hash, text);
+    }
+    return entries.size;
   }
 
   getCached(ball: BallMessage): string | undefined {
@@ -374,7 +394,7 @@ export class CommentaryService {
     const hash = hashBallData(ball);
     const cached = this.cache.get(hash);
     if (cached) {
-      return {
+      const msg: CommentaryMessage = {
         type: "commentary",
         seq: ball.seq,
         cycle: ball.cycle,
@@ -382,6 +402,10 @@ export class CommentaryService {
         source: "ai",
         createdAt: new Date().toISOString()
       };
+      if (this.repo && this.matchId) {
+        void this.repo.save(this.matchId, msg, hash).catch(() => {});
+      }
+      return msg;
     }
 
     if (this.providers.length > 0 && !this.inFlight.has(hash)) {
@@ -389,15 +413,19 @@ export class CommentaryService {
       void this.generateChunk([ball])
         .then(() => {
           const updated = this.cache.get(hash);
-          if (updated && this.onAsyncCommentary) {
-            this.onAsyncCommentary({
+          if (updated) {
+            const msg: CommentaryMessage = {
               type: "commentary",
               seq: ball.seq,
               cycle: ball.cycle,
               text: updated,
               source: "ai",
               createdAt: new Date().toISOString()
-            });
+            };
+            if (this.repo && this.matchId) {
+              void this.repo.save(this.matchId, msg, hash).catch(() => {});
+            }
+            this.onAsyncCommentary?.(msg);
           }
         })
         .finally(() => {
@@ -405,7 +433,7 @@ export class CommentaryService {
         });
     }
 
-    return {
+    const fallback: CommentaryMessage = {
       type: "commentary",
       seq: ball.seq,
       cycle: ball.cycle,
@@ -413,5 +441,9 @@ export class CommentaryService {
       source: "template",
       createdAt: new Date().toISOString()
     };
+    if (this.repo && this.matchId) {
+      void this.repo.save(this.matchId, fallback, hash).catch(() => {});
+    }
+    return fallback;
   }
 }

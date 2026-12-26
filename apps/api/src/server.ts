@@ -3,7 +3,7 @@ import { DEMO_MATCH_ID, type BallMessage } from "@krikbuzz/shared";
 import express from "express";
 import type { RateLimiterAbstract } from "rate-limiter-flexible";
 import { AskService } from "./ai/ask.js";
-import { CommentaryService } from "./ai/commentary.js";
+import { CommentaryService, type CommentaryRepo } from "./ai/commentary.js";
 import { SummaryService, type SummaryRepo } from "./ai/summary.js";
 import { createApp } from "./app.js";
 import { ChatModerator } from "./chat/moderation.js";
@@ -36,6 +36,7 @@ export interface FullServerDeps {
   simulatorStore: SimulatorStore;
   predictionsRepo: PredictionsRepo;
   chatRepo: ChatRepo;
+  commentaryRepo?: CommentaryRepo;
   summaryRepo: SummaryRepo;
   moderator?: ChatModerator;
   commentaryService?: CommentaryService;
@@ -69,10 +70,13 @@ export async function createFullServer(
   const commentaryService =
     deps.commentaryService ??
     new CommentaryService({
+      repo: deps.commentaryRepo,
+      matchId,
       onAsyncCommentary: (msg) => {
         void bus.publish(matchId, msg);
       }
     });
+  await commentaryService.hydrateCache(matchId);
 
   const summaryService =
     deps.summaryService ??
