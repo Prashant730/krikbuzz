@@ -105,7 +105,7 @@ export function ChatPage({ connectionStatus }: ChatPageProps) {
   return (
     <section aria-labelledby="chat-heading" className="space-y-4">
       <div className="space-y-1">
-        <h1 id="chat-heading" className="text-xl font-bold tracking-tight">
+        <h1 id="chat-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
           Match Chat
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -185,7 +185,7 @@ export function ChatPage({ connectionStatus }: ChatPageProps) {
         <CardContent className="p-4">
           {!user ? (
             <p className="text-sm text-muted-foreground">
-              <Link to="/login" className="font-medium text-primary underline">
+              <Link to="/login" className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-2">
                 Sign in
               </Link>{" "}
               to join the live match chat.

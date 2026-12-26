@@ -105,7 +105,7 @@ export function AskPage({ connectionStatus }: AskPageProps) {
   return (
     <section aria-labelledby="ask-heading" className="space-y-4">
       <div className="space-y-1">
-        <h1 id="ask-heading" className="text-xl font-bold tracking-tight">
+        <h1 id="ask-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
           Ask the Match
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -155,7 +155,7 @@ export function AskPage({ connectionStatus }: AskPageProps) {
                 <p className="text-sm text-muted-foreground">
                   <Link
                     to="/login"
-                    className="font-medium text-primary underline"
+                    className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-2"
                   >
                     Sign in
                   </Link>{" "}

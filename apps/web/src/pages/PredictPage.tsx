@@ -146,7 +146,7 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
   return (
     <section aria-labelledby="predict-heading" className="space-y-4">
       <div className="space-y-1">
-        <h1 id="predict-heading" className="text-xl font-bold tracking-tight">
+        <h1 id="predict-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
           Over Predictions
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -210,7 +210,7 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
             <CardContent className="space-y-4">
               {!user ? (
                 <p className="text-sm text-muted-foreground">
-                  <Link to="/login" className="font-medium text-primary underline">
+                  <Link to="/login" className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-2">
                     Sign in
                   </Link>{" "}
                   to lock in your prediction for over {target.over}.
@@ -243,10 +243,10 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
                           <label
                             key={option.value}
                             className={cn(
-                              "flex cursor-pointer items-center justify-center rounded-md border px-2 py-2.5 text-center text-xs font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                              "flex cursor-pointer items-center justify-center rounded-full border-2 px-2 py-2.5 text-center text-xs font-black transition-all has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                               selected
-                                ? "border-primary bg-accent text-accent-foreground"
-                                : "border-border bg-card text-foreground hover:bg-muted",
+                                ? "border-border bg-[var(--lime)] text-[#16121f] shadow-[2px_2px_0_0_var(--shadow-color)]"
+                                : "border-border bg-card text-foreground hover:bg-[var(--lilac-surface)]",
                               (isLocked || status === "offline") &&
                                 "cursor-not-allowed opacity-60"
                             )}

@@ -50,7 +50,7 @@ export function LoginPage() {
   return (
     <section aria-labelledby="login-heading" className="mx-auto max-w-md space-y-4">
       <div className="space-y-1">
-        <h1 id="login-heading" className="text-xl font-bold tracking-tight">
+        <h1 id="login-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
           Sign in
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -115,7 +115,7 @@ export function LoginPage() {
 
             <p className="text-center text-xs text-muted-foreground">
               New here?{" "}
-              <Link to="/signup" className="font-medium text-primary underline">
+              <Link to="/signup" className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-2">
                 Create account
               </Link>
             </p>
@@ -162,7 +162,7 @@ export function SignupPage() {
   return (
     <section aria-labelledby="signup-heading" className="mx-auto max-w-md space-y-4">
       <div className="space-y-1">
-        <h1 id="signup-heading" className="text-xl font-bold tracking-tight">
+        <h1 id="signup-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
           Create account
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -244,7 +244,7 @@ export function SignupPage() {
 
             <p className="text-center text-xs text-muted-foreground">
               Already have an account?{" "}
-              <Link to="/login" className="font-medium text-primary underline">
+              <Link to="/login" className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-2">
                 Sign in
               </Link>
             </p>

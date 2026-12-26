@@ -84,13 +84,13 @@ export function BallFeed({
 
   return (
     <Card aria-label="Ball-by-ball feed">
-      <CardHeader className="pb-2">
-        <CardTitle>Ball-by-ball</CardTitle>
+      <CardHeader className="border-b-2 border-border bg-muted/60 pb-3">
+        <CardTitle className="lowercase">Ball-by-ball</CardTitle>
         <div
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className="break-words text-xs text-muted-foreground"
+          className="break-words text-xs font-semibold text-muted-foreground"
           data-testid="ball-live-status"
         >
           {latest ? buildAnnouncement(latest) : "Waiting for the first delivery."}
@@ -121,7 +121,7 @@ export function BallFeed({
                 const { label, variant, summary } = formatBallLabel(ball);
                 const commentary = commentaryBySeq[ball.seq];
                 return (
-                  <article className="flex items-start gap-3 border-t border-border px-4 py-3">
+                  <article className="flex items-start gap-3 border-t-2 border-border/15 px-4 py-3">
                     <div className="flex w-11 shrink-0 flex-col items-center gap-1">
                       <Badge variant={variant} className="min-w-9">
                         {label}

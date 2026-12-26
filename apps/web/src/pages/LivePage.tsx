@@ -53,7 +53,7 @@ export function LivePage({
     <section aria-labelledby="live-heading" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
-          <h1 id="live-heading" className="text-xl font-bold tracking-tight">
+          <h1 id="live-heading" className="text-2xl font-black lowercase tracking-tight sm:text-3xl">
             Live Match
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -126,7 +126,7 @@ export function LivePage({
           {latestSummary && (
             <Card aria-label="Innings summary">
               <CardContent className="space-y-2 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                <p className="text-xs font-black uppercase tracking-wide text-foreground">
                   Innings {latestSummary.innings} summary
                 </p>
                 <p className="text-sm text-foreground">{latestSummary.text}</p>
