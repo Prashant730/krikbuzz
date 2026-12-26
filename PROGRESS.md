@@ -39,8 +39,10 @@
 
 - [x] **Phase 19: Bonus** — PWA manifest & service worker (`vite-plugin-pwa`), offline scorecard snapshot with `"Last updated"` timestamp (`offline-cache.ts` + `LivePage.tsx`), opt-in wicket push (`WicketPushService` removing expired `404`/`410` subscriptions + `WicketPushButton.tsx` handling denied permission), and Web Speech API `VoiceAskButton.tsx` (hidden when unsupported) wired into `AskPage.tsx`.
 
+- [x] **Phase 20: QA and delivery** — Wired full server (`apps/api/src/server.ts`, `index.ts`), added full API + WS contract test suite (`contract.test.ts` including 50 concurrent WS clients in 363ms and all 5 WS message types), Playwright full user-flow E2E (`signup → watch → predict → chat → ask` + axe), `E2E_BASE_URL` support in `playwright.config.ts`, secret scan (0 hits), and comprehensive `README.md`. Live deployment requires user host credentials/env.
+
 ## Upcoming Phases
-- [ ] Phase 20: QA and delivery
+(All 20 phases complete locally; live host deploy & live-link verification require user host credentials/env.)
 
 ## Decisions Log
 - **Project directory**: Created at `d:\krikbuzz-live` so the repo does not mix with unrelated folders in `d:\`.

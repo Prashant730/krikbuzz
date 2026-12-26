@@ -1,0 +1,90 @@
+# Krikbuzz Live
+
+Mobile-first real-time T20 cricket match centre with grounded AI commentary, factual Ask the Match, live fan chat moderation, over predictions, and cumulative leaderboard.
+
+## Quick Setup
+
+```bash
+pnpm install
+cp .env.example apps/api/.env   # set DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+pnpm build
+pnpm --filter @krikbuzz/api db:migrate
+pnpm --filter @krikbuzz/api db:seed
+pnpm --filter @krikbuzz/api start
+```
+
+For local dev with hot reload:
+- API: `pnpm --filter @krikbuzz/api dev` (port `3000`)
+- Web: `pnpm --filter @krikbuzz/web dev` (port `5173`, proxies `/api` and `/ws` to `3000`)
+
+## Verification Commands
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm --filter @krikbuzz/web test:e2e
+```
+
+## Architecture
+
+- **`packages/shared`**: Single source of truth for Zod v4 API/WebSocket contracts (`contracts.ts`), fictional T20 squads (`teams.ts`), and the pure cricket rules engine `applyBall(state, ball)` (`engine.ts`).
+- **`apps/web`**: Vite + React 19 + React Router 8 + Tailwind CSS v4 (light/dark tokens from `360px`), TanStack Query, Zustand auth store (auto-logout on `401`), `react-hook-form`, `react-virtuoso`, `partysocket/ws` (reconnect URL rebuild, gap refill, cycle reset, 2s polling fallback), `vite-plugin-pwa` offline scorecard, opt-in wicket push UI, and Web Speech API voice Ask.
+- **`apps/api`**: Express 5, Helmet CSP, Pino redacted logs, `ws` WebSocket hub (`/ws?matchId=<id>&since=<seq>`), Prisma 6 + PostgreSQL, `p-queue` concurrency-1 simulator with `seedrandom`, transactional predictions scoring, chat moderation (`obscenity` + Hinglish + LRU cache + Groq 3s timeout), grounded AI commentary (`groq-sdk` → `@google/genai` → template with `opossum` circuit breakers & 429 backoff), factual Ask engine (14 intents), once-only innings summaries, Redis pub/sub scaling (`ioredis`), and `web-push` wicket alerts.
+
+## Environment Variables
+
+See [`.env.example`](.env.example):
+- `PORT`, `NODE_ENV`, `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `MATCH_SEED`
+- `SIMULATOR_ENABLED` (`true` on exactly one instance; `false` on replicas)
+- `REDIS_URL` (optional; runs single-instance in memory when unset)
+- `GROQ_API_KEY`, `GROQ_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (optional; falls back cleanly to local filter/templates)
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional; wicket push)
+- `VITE_API_BASE_URL`, `VITE_WS_BASE_URL` (optional; empty defaults to same-origin)
+
+## Key Decisions
+
+1. **Deterministic looping T20 demo**: `seedrandom("${seed}:${innings}:${deliveryIndex}")` repeats the same match across cycles and recovers identically after mid-innings restarts. `seq` never resets; `cycle` increments; last 50 cycles of balls/commentary/summaries are retained while keeping all `Prediction` rows so leaderboard totals span every cycle.
+2. **Save before broadcasting**: Balls, chat messages, and innings summaries are persisted in PostgreSQL before broadcasting to WebSocket clients.
+3. **Predictions lock in the ball queue**: Lock checks and inserts execute inside the simulator's single `PQueue({ concurrency: 1 })` queue plus a DB unique constraint `(userId, matchId, cycle, innings, over)`. Over runs include extras; shortened overs at innings end are void.
+4. **Prisma 6 + PGlite testing**: Pinned Prisma `6.19.3` for stability. Automated schema tests execute the real `0001_init/migration.sql` DDL in memory via `@electric-sql/pglite`.
+
+## Evaluator Admin Login
+
+Admin credentials are never committed to source control. Configure them via server environment variables and run `db:seed`:
+
+```env
+ADMIN_EMAIL=<your-evaluator-admin-email>
+ADMIN_PASSWORD=<strong-password>
+```
+
+Log in at `/login` or `POST /api/auth/login` to receive a JWT with `role: "ADMIN"` for `POST /api/matches/:id/simulate`.
+
+## Missed-Ball Recovery
+
+1. **WebSocket subscribe-and-buffer**: On `/ws?matchId=<id>&since=<seq>`, the server registers the socket in buffering mode *before* querying Postgres, replays all balls `seq > since` sorted ascending, flushes buffered live messages dropping any duplicate `ball.seq`, and switches to live mode.
+2. **Client gap/reconnect handling**: `partysocket/ws` invokes a URL builder function on every reconnect so `since` always uses the newest `lastSeq`. If a message arrives with `seq > lastSeq + 1`, the client triggers `GET /api/matches/:id/balls?since=<lastSeq>`. After repeated socket failures, it polls every 2 seconds until the socket reopens.
+3. **Redis restart refill**: When `REDIS_URL` is configured, `RedisRealtimeBus` tracks `lastBallSeq` per match and refills missed deliveries straight from PostgreSQL on `ready` events or sequence gaps.
+
+## How Invented Stats Are Prevented
+
+- **AI never calculates**: All scores, run rates, required rates, batter/bowler stats, partnerships, and leaderboard points are computed strictly in deterministic TypeScript code (`packages/shared/src/engine.ts` and `apps/api/src/predictions/scoring.ts`).
+- **Ask the Match**: Matches keywords first; only falls back to the LLM to return strict Zod-validated `{ intent, player }` JSON. Code computes the numbers and fills a fixed sentence template. Predictions (`"Who will win?"`) and prompt injections are refused before calling any LLM.
+- **AI Commentary**: Generated strictly from a single ball's structured JSON (cached by SHA-256 hash). Every line is rejected if it exceeds 15 words, contains any number not in the ball data, or names any squad player not involved in that delivery.
+- **Innings Summary**: Code selects the 3 highlights (top score, best bowling, biggest over); AI only phrases them with template fallback.
+
+## What Breaks First at 100,000 Fans & Fixes
+
+1. **Single-node WebSocket memory & event-loop fan-out**: Serializing and looping 100k sockets in one Node process saturates CPU/RAM/file descriptors.
+   - *Fix*: Run a fleet of stateless WS edge pods behind a Layer-4 load balancer (or managed pub/sub/gateway), shard rooms across Redis Cluster / NATS, and keep the simulator strictly on one leader worker (`SIMULATOR_ENABLED=true`).
+2. **PostgreSQL read pressure on reconnect storms**: If 50k fans reconnect simultaneously after a deploy or network blip, `GET /api/matches/:id/balls?since=...` hammers Postgres.
+   - *Fix*: Cache the current cycle's immutable ball array in Redis/CDN (balls never mutate once saved!), coalesce replay queries per `(matchId, since)`, add client reconnect jitter, and use PgBouncer + read replicas.
+3. **Chat write & moderation throughput**: Burst chat at wickets hits Postgres writes and Groq rate limits.
+   - *Fix*: Keep local filter + LRU cache in front, apply Redis sliding-window rate limits per user/IP, queue non-critical AI checks asynchronously, and batch-insert chat messages or partition by match.
+4. **Broadcast payload duplication**: Sending full leaderboard arrays or un-throttled chat on every tick multiplies egress bandwidth.
+   - *Fix*: Broadcast top-N leaderboard diffs (only when changed), throttle leaderboard pushes to over boundaries, enable `perMessageDeflate` selectively or compact JSON keys, and enforce backpressure drops (`>1 MB` buffered).
+
+## Live Deployment
+
+This repository includes [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) (`sleepApplication: false`, health check `/api/health`). Live deployment requires your host credentials and environment variables (`DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`). Run `E2E_BASE_URL=https://your-host pnpm --filter @krikbuzz/web test:e2e` once deployed to verify against the live URL.
