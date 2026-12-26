@@ -35,8 +35,9 @@
 
 - [x] **Phase 17: Innings summary** — `SummaryService` (`summary.ts`, `summary-repo.ts`): code extracts 3 highlights (top score, best bowling, biggest over); AI only phrases them with 3s timeout and template fallback; single-flight + unique `(matchId, cycle, innings)` guarantees once-only generation. Tested all out, chase won, AI down, and no duplicates.
 
+- [x] **Phase 18: Redis scaling** — `RealtimeBus` (`apps/api/src/realtime/bus.ts`): single-instance `InMemoryRealtimeBus` when `REDIS_URL` is unset, `RedisRealtimeBus` pub/sub (`ioredis`) for balls/chat/leaderboard/summary, shared `RateLimiterRedis` with `insuranceLimiter`, `SIMULATOR_ENABLED` guard, and automatic DB refill on Redis restart/gap. Tested multi-instance fan-out and zero-gap Redis restart recovery.
+
 ## Upcoming Phases
-- [ ] Phase 18: Redis scaling
 - [ ] Phase 19: Bonus
 - [ ] Phase 20: QA and delivery
 
