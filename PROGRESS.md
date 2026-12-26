@@ -37,8 +37,9 @@
 
 - [x] **Phase 18: Redis scaling** — `RealtimeBus` (`apps/api/src/realtime/bus.ts`): single-instance `InMemoryRealtimeBus` when `REDIS_URL` is unset, `RedisRealtimeBus` pub/sub (`ioredis`) for balls/chat/leaderboard/summary, shared `RateLimiterRedis` with `insuranceLimiter`, `SIMULATOR_ENABLED` guard, and automatic DB refill on Redis restart/gap. Tested multi-instance fan-out and zero-gap Redis restart recovery.
 
+- [x] **Phase 19: Bonus** — PWA manifest & service worker (`vite-plugin-pwa`), offline scorecard snapshot with `"Last updated"` timestamp (`offline-cache.ts` + `LivePage.tsx`), opt-in wicket push (`WicketPushService` removing expired `404`/`410` subscriptions + `WicketPushButton.tsx` handling denied permission), and Web Speech API `VoiceAskButton.tsx` (hidden when unsupported) wired into `AskPage.tsx`.
+
 ## Upcoming Phases
-- [ ] Phase 19: Bonus
 - [ ] Phase 20: QA and delivery
 
 ## Decisions Log

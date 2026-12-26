@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
+import { VoiceAskButton } from "@/components/VoiceAskButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -191,6 +192,12 @@ export function AskPage({ connectionStatus }: AskPageProps) {
                             errors.question ? "ask-question-error" : undefined
                           }
                           {...register("question")}
+                        />
+                        <VoiceAskButton
+                          disabled={isSubmitting || status === "offline" || !matchId}
+                          onTranscript={(text) =>
+                            setValue("question", text, { shouldValidate: true })
+                          }
                         />
                         <Button
                           type="submit"
