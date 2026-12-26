@@ -23,8 +23,9 @@
 
 - [x] **Phase 11: Match endpoints** — Added `GET /api/matches` (derived live `score`, `cycleStartSeq`, `lastSeq` from persisted balls) and `GET /api/matches/:id/balls?since=<seq>` (strict query validation, missing defaults to `0`, invalid `400`, unknown match `404`, strictly ascending `seq` order).
 
+- [x] **Phase 12: WebSocket hub** — `ws`-based `WsHub` (`/ws?matchId=<id>&since=<seq>`): subscribe-and-buffer replay with duplicate-ball drop, live-only when `since` omitted, 30s ping/pong sweep dropping dead sockets and >1 MB buffered clients, close code `4404` for unknown match. Tested ball-during-replay, reconnect gaplessness, and 50 concurrent clients receiving balls within 1s (<150ms).
+
 ## Upcoming Phases
-- [ ] Phase 12: WebSocket hub
 - [ ] Phase 13: Predictions and leaderboard
 - [ ] Phase 14: Chat and moderation
 - [ ] Phase 15: AI commentary
