@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { useEffect } from "react";
 import { MemoryRouter } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { useAuthStore } from "@/lib/auth-store";
 import { MOCK_USER } from "@/mocks/fixtures";
@@ -17,6 +17,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => {
   server.resetHandlers();
   useAuthStore.getState().clearSession();
+  vi.unstubAllGlobals();
   cleanup();
 });
 afterAll(() => server.close());
@@ -66,7 +67,7 @@ describe("PredictPage", () => {
     expect(
       screen.getByText("You are offline. Live updates will resume when reconnected.")
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "6-10" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^6-10/ })).toBeDisabled();
 
     rerender(
       <AuthProvider>
@@ -87,7 +88,7 @@ describe("PredictPage", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Predict over 14" })
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "11+" }));
+    await user.click(screen.getByRole("button", { name: /^11\+/ }));
 
     expect(
       await screen.findByText("Locked. This over has started.")
@@ -95,11 +96,11 @@ describe("PredictPage", () => {
     expect(
       screen.getByText("Prediction locked: 11+ runs.")
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "11+" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /^11\+/ })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
-    expect(screen.getByRole("button", { name: "11+" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^11\+/ })).toBeDisabled();
   });
 
   it("displays 409 message and locks UI when server rejects late prediction", async () => {
@@ -114,8 +115,8 @@ describe("PredictPage", () => {
     const user = userEvent.setup();
     renderWithAuth(<PredictPage />);
 
-    await screen.findByRole("button", { name: "6-10" });
-    await user.click(screen.getByRole("button", { name: "6-10" }));
+    await screen.findByRole("button", { name: /^6-10/ });
+    await user.click(screen.getByRole("button", { name: /^6-10/ }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Over already started"
@@ -149,7 +150,7 @@ describe("LeadersPage", () => {
         return HttpResponse.json({ entries: [] });
       })
     );
-    renderWithAuth(<LeadersPage />, false);
+    renderWithAuth(<LeadersPage enableSocket={false} />, false);
     expect(screen.getByText("Loading leaderboard…")).toBeInTheDocument();
     expect(
       await screen.findByText("No points yet. Make a prediction to join.")
@@ -157,7 +158,7 @@ describe("LeadersPage", () => {
   });
 
   it("renders ranked entries and handles server error", async () => {
-    renderWithAuth(<LeadersPage />, false);
+    renderWithAuth(<LeadersPage enableSocket={false} />, false);
     expect(await screen.findByText("Riya Sharma")).toBeInTheDocument();
     expect(screen.getByText("23 points")).toBeInTheDocument();
 
@@ -170,10 +171,73 @@ describe("LeadersPage", () => {
         )
       )
     );
-    renderWithAuth(<LeadersPage />, false);
+    renderWithAuth(<LeadersPage enableSocket={false} />, false);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Leaderboard unavailable"
     );
+  });
+
+  it("updates leaderboard live over WebSocket without refreshing", async () => {
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      static OPEN = 1;
+      readyState = 1;
+      onopen: ((e: Event) => void) | null = null;
+      onmessage: ((e: MessageEvent<string>) => void) | null = null;
+      onerror: ((e: Event) => void) | null = null;
+      onclose: ((e: CloseEvent) => void) | null = null;
+      private listeners = new Map<string, Array<(e: unknown) => void>>();
+      constructor(_url: string) {
+        sockets.push(this);
+        queueMicrotask(() => this.emit("open", new Event("open")));
+      }
+      addEventListener(type: string, fn: (e: unknown) => void) {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      removeEventListener() {}
+      close() {}
+      send() {}
+      emit(type: string, event: unknown) {
+        if (type === "open") this.onopen?.(event as Event);
+        if (type === "message") this.onmessage?.(event as MessageEvent<string>);
+        for (const fn of this.listeners.get(type) ?? []) fn(event);
+      }
+    }
+    vi.stubGlobal("WebSocket", FakeSocket);
+
+    renderWithAuth(<LeadersPage />, false);
+    expect(await screen.findByText("Riya Sharma")).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(sockets.length).toBeGreaterThan(0);
+    });
+
+    act(() => {
+      sockets[0]?.emit(
+        "message",
+        new MessageEvent("message", {
+          data: JSON.stringify({
+            type: "leaderboard",
+            matchId: "demo",
+            entries: [
+              {
+                rank: 1,
+                userId: "u-live",
+                name: "Live Leader",
+                points: 99,
+                exactHits: 9,
+                adjacentHits: 3,
+                totalScored: 12
+              }
+            ]
+          })
+        })
+      );
+    });
+
+    expect(await screen.findByText("Live Leader")).toBeInTheDocument();
+    expect(screen.getByText("99 points")).toBeInTheDocument();
   });
 });
 
@@ -187,7 +251,7 @@ describe("ChatPage", () => {
             {
               type: "chat",
               id: "xss-1",
-              matchId: "demo-match",
+              matchId: "demo",
               userId: "u9",
               name: "Mallory",
               text: xssPayload,
@@ -198,10 +262,64 @@ describe("ChatPage", () => {
       )
     );
 
-    const { container } = renderWithAuth(<ChatPage />, false);
+    const { container } = renderWithAuth(<ChatPage enableSocket={false} />, false);
     expect(await screen.findByText(xssPayload)).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
+  });
+
+  it("receives other fans' chat messages live over WebSocket without duplicates", async () => {
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      static OPEN = 1;
+      readyState = 1;
+      onopen: ((e: Event) => void) | null = null;
+      onmessage: ((e: MessageEvent<string>) => void) | null = null;
+      onerror: ((e: Event) => void) | null = null;
+      onclose: ((e: CloseEvent) => void) | null = null;
+      private listeners = new Map<string, Array<(e: unknown) => void>>();
+      constructor(_url: string) {
+        sockets.push(this);
+        queueMicrotask(() => this.emit("open", new Event("open")));
+      }
+      addEventListener(type: string, fn: (e: unknown) => void) {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      removeEventListener() {}
+      close() {}
+      send() {}
+      emit(type: string, event: unknown) {
+        if (type === "open") this.onopen?.(event as Event);
+        if (type === "message") this.onmessage?.(event as MessageEvent<string>);
+        for (const fn of this.listeners.get(type) ?? []) fn(event);
+      }
+    }
+    vi.stubGlobal("WebSocket", FakeSocket);
+
+    renderWithAuth(<ChatPage />, false);
+    expect(await screen.findByText("What a six over long-on!")).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(sockets.length).toBeGreaterThan(0);
+    });
+
+    act(() => {
+      const payload = JSON.stringify({
+        type: "chat",
+        id: "chat-live-1",
+        matchId: "demo",
+        userId: "u-other",
+        name: "Other Fan",
+        text: "Coming in live!",
+        createdAt: "2026-12-26T12:01:00.000Z"
+      });
+      sockets[0]?.emit("message", new MessageEvent("message", { data: payload }));
+      sockets[0]?.emit("message", new MessageEvent("message", { data: payload }));
+    });
+
+    expect(await screen.findAllByText("Coming in live!")).toHaveLength(1);
+    expect(screen.getByText("Other Fan")).toBeInTheDocument();
   });
 
   it("shows empty, 422 moderation, and 429 rate-limit messages", async () => {
@@ -220,7 +338,7 @@ describe("ChatPage", () => {
       )
     );
     const user = userEvent.setup();
-    renderWithAuth(<ChatPage />);
+    renderWithAuth(<ChatPage enableSocket={false} />);
 
     expect(
       await screen.findByText("No messages yet. Start the chat.")

@@ -37,7 +37,7 @@ test("real unmocked flow: signup, watch live WS update, predict, chat, ask + axe
 
   // 4. Chat (moderated & saved in real Postgres + broadcast via real WS)
   await page.getByRole("link", { name: "Chat" }).first().click();
-  const chatText = `Live cheers ${Date.now()}`;
+  const chatText = `Live cheers ${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   await page.getByLabel("Write a message").fill(chatText);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(chatText)).toBeVisible({ timeout: 10_000 });

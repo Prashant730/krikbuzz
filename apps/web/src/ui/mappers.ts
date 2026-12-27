@@ -30,6 +30,7 @@ export function describeBall(ball: BallMessage): string {
 export function mapScore(match: MatchSummary): Score {
   const { score } = match;
   const maxBalls = match.oversPerInnings * 6;
+  const isChasing = score.innings === 2 && score.target !== null;
   return {
     batting: score.battingTeam,
     bowling: score.bowlingTeam,
@@ -37,13 +38,13 @@ export function mapScore(match: MatchSummary): Score {
     wickets: score.wickets,
     overs: score.overs,
     runRate: score.runRate,
-    ...(score.target !== null ? { target: score.target } : {}),
-    ...(score.requiredRunRate !== null
+    ...(isChasing && score.target !== null ? { target: score.target } : {}),
+    ...(isChasing && score.requiredRunRate !== null
       ? { requiredRate: score.requiredRunRate }
       : {}),
-    ...(score.target !== null
-      ? { ballsLeft: Math.max(maxBalls - score.legalBalls, 0) }
-      : {})
+    ballsLeft: Math.max(maxBalls - score.legalBalls, 0),
+    legalBalls: score.legalBalls,
+    totalBalls: maxBalls
   };
 }
 

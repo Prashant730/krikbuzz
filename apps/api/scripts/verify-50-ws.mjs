@@ -8,7 +8,7 @@ if (!baseUrl) {
   process.exit(1);
 }
 const wsUrl = `${baseUrl.replace(/^http/, "ws")}/ws`;
-const matchId = process.env.MATCH_ID ?? "demo-match";
+const matchId = process.env.MATCH_ID ?? "demo";
 const clientCount = Number(process.env.CLIENTS ?? 50);
 
 async function triggerBall(adminToken) {

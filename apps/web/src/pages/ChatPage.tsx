@@ -7,6 +7,7 @@ import {
 } from "@krikbuzz/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { useLiveMatch } from "@/hooks/useLiveMatch";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { mergeChatMessages } from "@/lib/chat-dedup";
@@ -19,17 +20,33 @@ import { connectionMessage } from "@/ui/mappers";
 
 interface ChatPageProps {
   connectionStatus?: ConnectionState;
+  enableSocket?: boolean;
 }
 
-export function ChatPage({ connectionStatus }: ChatPageProps) {
-  const status = useOnlineStatus(connectionStatus);
-  const connText = connectionMessage(status);
+export function ChatPage({
+  connectionStatus,
+  enableSocket = true
+}: ChatPageProps) {
   const { user, token, authNotice } = useAuth();
   const [matchId, setMatchId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+
+  const handleIncomingChat = useCallback((msg: ChatMessage) => {
+    setMessages((prev) => mergeChatMessages(prev, [msg]));
+  }, []);
+
+  const { connectionStatus: liveStatus } = useLiveMatch({
+    enableSocket,
+    onChat: handleIncomingChat
+  });
+
+  const status = useOnlineStatus(
+    connectionStatus ?? (liveStatus === "reconnecting" ? "reconnecting" : undefined)
+  );
+  const connText = connectionMessage(status);
 
   const loadChat = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -49,7 +66,7 @@ export function ChatPage({ connectionStatus }: ChatPageProps) {
         { signal }
       );
       const parsed = ChatHistoryResponseSchema.parse(raw);
-      setMessages(parsed.messages);
+      setMessages((prev) => mergeChatMessages(prev, parsed.messages));
     } catch (err) {
       if (signal?.aborted) return;
       setError(formatHttpError(err, "Could not load chat history."));

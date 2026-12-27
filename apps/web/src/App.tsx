@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme";
+import { useOnlineStatus } from "@/lib/use-online-status";
 import { AskPage } from "@/pages/AskPage";
 import { LoginPage, SignupPage } from "@/pages/AuthPages";
 import { ChatPage } from "@/pages/ChatPage";
@@ -14,6 +15,7 @@ import { Shell } from "@/ui/KrikbuzzUI";
 function AppShell() {
   const { user, clearSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const status = useOnlineStatus();
 
   const actions = (
     <>
@@ -21,11 +23,14 @@ function AppShell() {
         type="button"
         className="kb-btn"
         aria-label={
-          theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+          theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
         }
         onClick={toggleTheme}
       >
         {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+        <span className="kb-theme-label">
+          {theme === "dark" ? "Light mode" : "Dark mode"}
+        </span>
       </button>
       {user ? (
         <>
@@ -46,7 +51,11 @@ function AppShell() {
 
   return (
     <>
-      <Shell actions={actions}>
+      <Shell
+        actions={actions}
+        statusLabel={status === "offline" ? "Offline" : "Live"}
+        statusOffline={status === "offline"}
+      >
         <Outlet />
       </Shell>
       <Toaster theme={theme} position="top-center" richColors />

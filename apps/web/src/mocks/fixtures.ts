@@ -16,7 +16,7 @@ export const MOCK_USER: User = {
 };
 
 export const MOCK_MATCH: MatchSummary = {
-  id: "demo-match",
+  id: "demo",
   name: "Mumbai Meteors vs Bengaluru Bolts",
   teamA: "Mumbai Meteors",
   teamB: "Bengaluru Bolts",
@@ -171,7 +171,7 @@ export const MOCK_COMMENTARY: Record<number, CommentaryMessage> = {
 export const MOCK_PREDICTIONS: Prediction[] = [
   {
     id: "pred-1",
-    matchId: "demo-match",
+    matchId: "demo",
     cycle: 1,
     innings: 2,
     over: 11,
@@ -208,7 +208,7 @@ export const MOCK_CHAT: ChatMessage[] = [
   {
     type: "chat",
     id: "chat-1",
-    matchId: "demo-match",
+    matchId: "demo",
     userId: "user-2",
     name: "Arjun Nair",
     text: "What a six over long-on!",

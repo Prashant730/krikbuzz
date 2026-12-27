@@ -1,20 +1,26 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "./App";
 import { AuthProvider } from "./lib/auth-context";
 import { ThemeProvider } from "./lib/theme";
 import { server } from "./mocks/server";
 
-beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
+beforeAll(() => {
+  vi.stubGlobal("WebSocket", undefined);
+  server.listen({ onUnhandledFrame: "bypass" });
+});
 afterEach(() => {
   server.resetHandlers();
   cleanup();
   document.documentElement.classList.remove("dark");
   window.localStorage.clear();
 });
-afterAll(() => server.close());
+afterAll(() => {
+  server.close();
+  vi.unstubAllGlobals();
+});
 
 function renderAt(path: string) {
   return render(
@@ -72,13 +78,13 @@ describe("AppShell and routes", () => {
 
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     await user.click(
-      screen.getByRole("button", { name: "Switch to dark theme" })
+      screen.getByRole("button", { name: "Switch to dark mode" })
     );
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(window.localStorage.getItem("krikbuzz-theme")).toBe("dark");
 
     await user.click(
-      screen.getByRole("button", { name: "Switch to light theme" })
+      screen.getByRole("button", { name: "Switch to light mode" })
     );
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(window.localStorage.getItem("krikbuzz-theme")).toBe("light");

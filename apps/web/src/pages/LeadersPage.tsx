@@ -3,7 +3,8 @@ import {
   MatchesResponseSchema,
   type LeaderboardEntry
 } from "@krikbuzz/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLiveMatch } from "@/hooks/useLiveMatch";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import {
   useOnlineStatus,
@@ -14,24 +15,43 @@ import { connectionMessage } from "@/ui/mappers";
 
 interface LeadersPageProps {
   connectionStatus?: ConnectionState;
+  enableSocket?: boolean;
 }
 
-export function LeadersPage({ connectionStatus }: LeadersPageProps) {
-  const status = useOnlineStatus(connectionStatus);
-  const connText = connectionMessage(status);
+export function LeadersPage({
+  connectionStatus,
+  enableSocket = true
+}: LeadersPageProps) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const wsUpdatedRef = useRef(false);
+
+  const handleLeaderboard = useCallback((next: LeaderboardEntry[]) => {
+    wsUpdatedRef.current = true;
+    setEntries(next);
+  }, []);
+
+  const { connectionStatus: liveStatus } = useLiveMatch({
+    enableSocket,
+    onLeaderboard: handleLeaderboard
+  });
+
+  const status = useOnlineStatus(
+    connectionStatus ?? (liveStatus === "reconnecting" ? "reconnecting" : undefined)
+  );
+  const connText = connectionMessage(status);
 
   const loadLeaderboard = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    wsUpdatedRef.current = false;
     try {
       const rawMatches = await apiRequest<unknown>("/api/matches", { signal });
       const { matches } = MatchesResponseSchema.parse(rawMatches);
       const current = matches[0];
       if (!current) {
-        setEntries([]);
+        if (!wsUpdatedRef.current) setEntries([]);
         return;
       }
       const raw = await apiRequest<unknown>(
@@ -39,7 +59,9 @@ export function LeadersPage({ connectionStatus }: LeadersPageProps) {
         { signal }
       );
       const parsed = LeaderboardResponseSchema.parse(raw);
-      setEntries(parsed.entries);
+      if (!wsUpdatedRef.current) {
+        setEntries(parsed.entries);
+      }
     } catch (err) {
       if (signal?.aborted) return;
       setError(formatHttpError(err, "Could not load leaderboard."));

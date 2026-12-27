@@ -46,6 +46,7 @@ describe("LivePage and BallFeed", () => {
 
     expect(await screen.findByTestId("score-total")).toHaveTextContent("112/3");
     expect(screen.getByText("12.4 overs")).toBeInTheDocument();
+    expect(screen.getByText("56 needed from 44 balls")).toBeInTheDocument();
     expect(screen.getByText("Run rate 8.84")).toBeInTheDocument();
     expect(screen.getByText("Target 168")).toBeInTheDocument();
     expect(screen.getByText("Required 7.64")).toBeInTheDocument();
@@ -120,5 +121,37 @@ describe("LivePage and BallFeed", () => {
 
     rerender(withVirtuoso(<BallFeed balls={[later, first]} />));
     expect(liveRegion).toHaveTextContent("Over 11.4: Six runs");
+  });
+
+  it("shows first-innings progress bar before a target is set", async () => {
+    server.use(
+      http.get("/api/matches", () =>
+        HttpResponse.json({
+          matches: [
+            {
+              ...MOCK_MATCH,
+              score: {
+                ...MOCK_MATCH.score,
+                innings: 1,
+                legalBalls: 81,
+                overs: "13.3",
+                target: null,
+                requiredRunRate: null
+              }
+            }
+          ]
+        })
+      ),
+      http.get("/api/matches/:id/balls", () => HttpResponse.json({ balls: [] }))
+    );
+
+    render(withVirtuoso(<LivePage enableSocket={false} />));
+    expect(
+      await screen.findByText("39 balls left in innings")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "81 of 120 balls bowled" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("1st innings · 20 ov")).toBeInTheDocument();
   });
 });

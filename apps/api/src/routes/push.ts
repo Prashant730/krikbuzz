@@ -18,13 +18,17 @@ export function createPushRouter(push: WicketPushService, publicKey?: string): R
   router.get("/push/key", (_req, res) => {
     res.json({ publicKey: publicKey ?? null });
   });
-  router.post("/push/subscribe", (req, res) => {
+  router.post("/push/subscribe", async (req, res) => {
     const parsed = SubscriptionSchema.safeParse(req.body);
-    if (!parsed.success || push.getSubscriptionCount() >= 10_000) {
+    if (
+      !parsed.success ||
+      (!push.hasSubscription(parsed.data.endpoint) &&
+        push.getSubscriptionCount() >= 10_000)
+    ) {
       res.status(400).json({ error: { code: "BAD_SUBSCRIPTION", message: "Subscription rejected" } });
       return;
     }
-    push.subscribe(parsed.data);
+    await push.subscribe(parsed.data);
     res.status(201).json({ ok: true });
   });
   return router;

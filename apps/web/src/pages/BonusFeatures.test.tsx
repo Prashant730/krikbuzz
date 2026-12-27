@@ -4,7 +4,10 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { VoiceAskButton } from "@/components/VoiceAskButton";
-import { WicketPushButton } from "@/components/WicketPushButton";
+import {
+  urlBase64ToUint8Array,
+  WicketPushButton
+} from "@/components/WicketPushButton";
 import { saveScorecardSnapshot } from "@/lib/offline-cache";
 import { MOCK_MATCH } from "@/mocks/fixtures";
 import { server } from "@/mocks/server";
@@ -77,5 +80,14 @@ describe("Phase 19 bonus features", () => {
 
     await user.click(screen.getByRole("button", { name: "Ask by voice" }));
     expect(onTranscript).toHaveBeenCalledWith("What is the score?");
+  });
+
+  it("decodes base64url VAPID public keys into Uint8Array", () => {
+    // "hi!?" -> base64 "aGkhPw==" -> base64url "aGkhPw"
+    expect(Array.from(urlBase64ToUint8Array("aGkhPw"))).toEqual([
+      104, 105, 33, 63
+    ]);
+    // URL-safe chars '-' and '_' decode properly
+    expect(Array.from(urlBase64ToUint8Array("-_-_"))).toEqual([251, 255, 191]);
   });
 });

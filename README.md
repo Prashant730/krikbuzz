@@ -29,8 +29,8 @@ pnpm --filter @krikbuzz/web test:e2e
 ## Architecture
 
 - **`packages/shared`**: Single source of truth for Zod v4 API/WebSocket contracts (`contracts.ts`), fictional T20 squads (`teams.ts`), and the pure cricket rules engine `applyBall(state, ball)` (`engine.ts`).
-- **`apps/web`**: Vite + React 19 + React Router 8 + Tailwind CSS v4 (light/dark tokens from `360px`), TanStack Query, Zustand auth store (auto-logout on `401`), `react-hook-form`, `react-virtuoso`, `partysocket/ws` (reconnect URL rebuild, gap refill, cycle reset, 2s polling fallback), `vite-plugin-pwa` offline scorecard, opt-in wicket push UI, and Web Speech API voice Ask.
-- **`apps/api`**: Express 5, Helmet CSP, Pino redacted logs, `ws` WebSocket hub (`/ws?matchId=<id>&since=<seq>`), Prisma 6 + PostgreSQL, `p-queue` concurrency-1 simulator with `seedrandom`, transactional predictions scoring, chat moderation (`obscenity` + Hinglish + LRU cache + Groq 3s timeout), grounded AI commentary (`groq-sdk` → `@google/genai` → template with `opossum` circuit breakers & 429 backoff), factual Ask engine (14 intents), once-only innings summaries, Redis pub/sub scaling (`ioredis`), and `web-push` wicket alerts.
+- **`apps/web`**: Vite + React 19 + React Router 8 + custom Pitchside CSS (`apps/web/src/ui/krikbuzz-ui.css`, `Figtree` + `Sora`, light/dark tokens from `360px`), TanStack Query, Zustand auth store (auto-logout on `401`), `react-virtuoso`, `partysocket/ws` (reconnect URL rebuild, gap refill, cycle reset, 2s polling fallback), `vite-plugin-pwa` offline scorecard, opt-in wicket push UI (`urlBase64ToUint8Array`), and Web Speech API voice Ask.
+- **`apps/api`**: Express 5, Helmet CSP, Pino redacted logs, `ws` WebSocket hub (`/ws?matchId=<id>&since=<seq>`), Prisma 6 + PostgreSQL (`0001_init`, `0002_push_subscriptions`), `p-queue` concurrency-1 simulator with `seedrandom` (match ID `demo`), transactional predictions scoring, chat moderation (`obscenity` + Hinglish + LRU cache + Groq 3s timeout), grounded AI commentary (`groq-sdk` → `@google/genai` → template with `opossum` circuit breakers & 429 backoff), factual Ask engine (14 intents), once-only innings summaries, Redis pub/sub scaling (`ioredis`), and persistent `web-push` wicket alerts.
 
 ## Environment Variables
 
@@ -48,7 +48,9 @@ See [`.env.example`](.env.example):
 1. **Deterministic looping T20 demo**: `seedrandom("${seed}:${innings}:${deliveryIndex}")` repeats the same match across cycles and recovers identically after mid-innings restarts. `seq` never resets; `cycle` increments; last 50 cycles of balls/commentary/summaries are retained while keeping all `Prediction` rows so leaderboard totals span every cycle.
 2. **Save before broadcasting**: Balls, chat messages, and innings summaries are persisted in PostgreSQL before broadcasting to WebSocket clients.
 3. **Predictions lock in the ball queue**: Lock checks and inserts execute inside the simulator's single `PQueue({ concurrency: 1 })` queue plus a DB unique constraint `(userId, matchId, cycle, innings, over)`. Over runs include extras; shortened overs at innings end are void.
-4. **Prisma 6 + PGlite testing**: Pinned Prisma `6.19.3` for stability. Automated schema tests execute the real `0001_init/migration.sql` DDL in memory via `@electric-sql/pglite`.
+4. **Prisma 6 + PGlite testing**: Pinned Prisma `6.19.3` for stability. Automated schema tests execute the real `0001_init` and `0002_push_subscriptions` SQL migrations in memory via `@electric-sql/pglite`.
+5. **Simulated visual shot positions**: The ball contract has no shot coordinates, so the Wagon wheel and Pitch map derive positions deterministically from `seq` and are explicitly labeled as simulated in the UI.
+6. **Persistent wicket push**: Push subscriptions are stored in PostgreSQL (`PushSubscription`), hydrated on boot, base64url-decoded in the browser, and deleted automatically on `404`/`410` responses. Generate VAPID keys with `npx web-push generate-vapid-keys`.
 
 ## Evaluator Admin Login
 
@@ -87,4 +89,14 @@ Log in at `/login` or `POST /api/auth/login` to receive a JWT with `role: "ADMIN
 
 ## Live Deployment
 
-This repository includes [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) (`sleepApplication: false`, health check `/api/health`). Live deployment requires your host credentials and environment variables (`DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`). Run `E2E_BASE_URL=https://your-host pnpm --filter @krikbuzz/web test:e2e` once deployed to verify against the live URL.
+This repository includes [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) (`sleepApplication: false`, health check `/api/health`). Live deployment requires your host credentials and environment variables (`DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `VAPID_*`). Once deployed, verify on the live URL:
+
+```bash
+# Unmocked Playwright user flow (signup, live WS, predict, chat, ask + axe)
+LIVE_E2E=1 E2E_BASE_URL=https://your-host pnpm --filter @krikbuzz/web exec playwright test e2e/live-flow.spec.ts
+
+# 50 concurrent WebSocket clients + reconnect replay
+LIVE_URL=https://your-host ADMIN_EMAIL=... ADMIN_PASSWORD=... node apps/api/scripts/verify-50-ws.mjs
+```
+
+For multi-instance Redis verification (G1), set `REDIS_URL` on two API instances with `SIMULATOR_ENABLED=true` on exactly one instance and `SIMULATOR_ENABLED=false` on the second.

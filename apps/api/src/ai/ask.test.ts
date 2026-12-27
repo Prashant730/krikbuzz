@@ -240,7 +240,7 @@ describe("AskService", () => {
     expect(
       (
         await request(app)
-          .post("/api/matches/demo-match/ask")
+          .post("/api/matches/demo/ask")
           .set("Authorization", `Bearer ${token}`)
           .send({ question: "score?" })
       ).status
@@ -248,7 +248,7 @@ describe("AskService", () => {
     expect(
       (
         await request(app)
-          .post("/api/matches/demo-match/ask")
+          .post("/api/matches/demo/ask")
           .set("Authorization", `Bearer ${token}`)
           .send({ question: "target?" })
       ).status
@@ -256,7 +256,7 @@ describe("AskService", () => {
     expect(
       (
         await request(app)
-          .post("/api/matches/demo-match/ask")
+          .post("/api/matches/demo/ask")
           .set("Authorization", `Bearer ${token}`)
           .send({ question: "sixes?" })
       ).status

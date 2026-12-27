@@ -6,7 +6,7 @@ import { createApp } from "../app.js";
 import { createMatchesRouter, type MatchesRepo } from "./matches.js";
 
 const SAMPLE_MATCH: MatchSummary = {
-  id: "demo-match",
+  id: "demo",
   name: "Mumbai Meteors vs Bengaluru Bolts",
   teamA: "Mumbai Meteors",
   teamB: "Bengaluru Bolts",
@@ -72,7 +72,7 @@ describe("matches endpoints", () => {
     expect(res.status).toBe(200);
     const body = res.body as { matches: MatchSummary[] };
     expect(body.matches[0]).toMatchObject({
-      id: "demo-match",
+      id: "demo",
       cycleStartSeq: 0,
       lastSeq: 5,
       score: { runs: 10, wickets: 0, overs: "0.5" }
@@ -82,27 +82,27 @@ describe("matches endpoints", () => {
   it("handles since=0, missing since, mid, latest, beyond latest in ascending order", async () => {
     const app = buildApp();
 
-    const s0 = await request(app).get("/api/matches/demo-match/balls?since=0");
+    const s0 = await request(app).get("/api/matches/demo/balls?since=0");
     expect(s0.status).toBe(200);
     expect((s0.body as { balls: BallMessage[] }).balls.map((b) => b.seq)).toEqual([
       1, 2, 3, 4, 5
     ]);
 
-    const missing = await request(app).get("/api/matches/demo-match/balls");
+    const missing = await request(app).get("/api/matches/demo/balls");
     expect(missing.status).toBe(200);
     expect(
       (missing.body as { balls: BallMessage[] }).balls.map((b) => b.seq)
     ).toEqual([1, 2, 3, 4, 5]);
 
-    const mid = await request(app).get("/api/matches/demo-match/balls?since=2");
+    const mid = await request(app).get("/api/matches/demo/balls?since=2");
     expect((mid.body as { balls: BallMessage[] }).balls.map((b) => b.seq)).toEqual([
       3, 4, 5
     ]);
 
-    const latest = await request(app).get("/api/matches/demo-match/balls?since=5");
+    const latest = await request(app).get("/api/matches/demo/balls?since=5");
     expect(latest.body).toEqual({ balls: [] });
 
-    const beyond = await request(app).get("/api/matches/demo-match/balls?since=99");
+    const beyond = await request(app).get("/api/matches/demo/balls?since=99");
     expect(beyond.body).toEqual({ balls: [] });
   });
 
@@ -111,7 +111,7 @@ describe("matches endpoints", () => {
     async (bad) => {
       const app = buildApp();
       const res = await request(app).get(
-        `/api/matches/demo-match/balls?since=${bad}`
+        `/api/matches/demo/balls?since=${bad}`
       );
       expect(res.status).toBe(400);
     }

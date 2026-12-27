@@ -11,7 +11,7 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
     role: "FAN"
   };
   const match = {
-    id: "demo-match",
+    id: "demo",
     name: "Mumbai Meteors vs Bengaluru Bolts",
     teamA: "Mumbai Meteors",
     teamB: "Bengaluru Bolts",
@@ -94,7 +94,7 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
     };
     const created = {
       id: "p1",
-      matchId: "demo-match",
+      matchId: "demo",
       cycle: 1,
       innings: body.innings,
       over: body.over,
@@ -119,7 +119,7 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
       const msg = {
         type: "chat",
         id: `c-${chats.length + 1}`,
-        matchId: "demo-match",
+        matchId: "demo",
         userId: user.id,
         name: user.name,
         text: body.text,

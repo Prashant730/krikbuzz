@@ -1,6 +1,7 @@
 import type { BallMessage } from "@krikbuzz/shared";
+import type { PushSubscription } from "web-push";
 import { describe, expect, it, vi } from "vitest";
-import { WicketPushService } from "./service.js";
+import { WicketPushService, type PushSubscriptionRepo } from "./service.js";
 
 function makeBall(withWicket: boolean): BallMessage {
   return {
@@ -22,7 +23,20 @@ function makeBall(withWicket: boolean): BallMessage {
 }
 
 describe("WicketPushService", () => {
-  it("skips non-wicket balls, sends wicket alerts, and removes expired (410/404) subscriptions", async () => {
+  it("skips non-wicket balls, sends wicket alerts, persists across restart, and removes expired (410/404) subscriptions", async () => {
+    const stored = new Map<string, PushSubscription>();
+    const repo: PushSubscriptionRepo = {
+      list: vi.fn(() => Promise.resolve(Array.from(stored.values()))),
+      upsert: vi.fn((sub: PushSubscription) => {
+        stored.set(sub.endpoint, sub);
+        return Promise.resolve();
+      }),
+      delete: vi.fn((endpoint: string) => {
+        stored.delete(endpoint);
+        return Promise.resolve();
+      })
+    };
+
     const sendNotification = vi.fn((sub: { endpoint: string }) => {
       if (sub.endpoint.includes("expired")) {
         return Promise.reject(Object.assign(new Error("Gone"), { statusCode: 410 }));
@@ -35,26 +49,41 @@ describe("WicketPushService", () => {
       return Promise.resolve({ statusCode: 201 });
     });
 
-    const service = new WicketPushService({ sender: { sendNotification } });
+    const service = new WicketPushService({
+      sender: { sendNotification },
+      repo
+    });
     const makeSub = (endpoint: string) => ({
       endpoint,
       keys: { p256dh: "k1", auth: "a1" }
     });
-    service.subscribe(makeSub("https://push.example/active"));
-    service.subscribe(makeSub("https://push.example/expired"));
-    service.subscribe(makeSub("https://push.example/missing"));
+    await service.subscribe(makeSub("https://push.example/active"));
+    await service.subscribe(makeSub("https://push.example/expired"));
+    await service.subscribe(makeSub("https://push.example/missing"));
 
-    expect(await service.notifyIfWicket(makeBall(false))).toEqual({
+    expect(stored.size).toBe(3);
+
+    // Simulate restart with a fresh instance hydrated from repo
+    const restarted = new WicketPushService({
+      sender: { sendNotification },
+      repo
+    });
+    await restarted.hydrate();
+    expect(restarted.getSubscriptionCount()).toBe(3);
+
+    expect(await restarted.notifyIfWicket(makeBall(false))).toEqual({
       sent: 0,
       removed: 0
     });
     expect(sendNotification).not.toHaveBeenCalled();
 
-    const res = await service.notifyIfWicket(makeBall(true));
+    const res = await restarted.notifyIfWicket(makeBall(true));
     expect(res).toEqual({ sent: 1, removed: 2 });
-    expect(service.getSubscriptionCount()).toBe(1);
-    expect(service.hasSubscription("https://push.example/active")).toBe(true);
-    expect(service.hasSubscription("https://push.example/expired")).toBe(false);
-    expect(service.hasSubscription("https://push.example/missing")).toBe(false);
+    expect(restarted.getSubscriptionCount()).toBe(1);
+    expect(restarted.hasSubscription("https://push.example/active")).toBe(true);
+    expect(restarted.hasSubscription("https://push.example/expired")).toBe(false);
+    expect(restarted.hasSubscription("https://push.example/missing")).toBe(false);
+    expect(stored.size).toBe(1);
+    expect(stored.has("https://push.example/active")).toBe(true);
   });
 });

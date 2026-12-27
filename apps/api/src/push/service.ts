@@ -6,6 +6,12 @@ export interface PushSender {
   sendNotification(sub: PushSubscription, payload: string): Promise<unknown>;
 }
 
+export interface PushSubscriptionRepo {
+  list(): Promise<PushSubscription[]>;
+  upsert(sub: PushSubscription): Promise<void>;
+  delete(endpoint: string): Promise<void>;
+}
+
 function isExpiredPushError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   return (
@@ -16,12 +22,14 @@ function isExpiredPushError(err: unknown): boolean {
 export class WicketPushService {
   private readonly subscriptions = new Map<string, PushSubscription>();
   private readonly sender: PushSender;
+  private readonly repo?: PushSubscriptionRepo;
 
   constructor(options: {
     vapidPublicKey?: string;
     vapidPrivateKey?: string;
     vapidSubject?: string;
     sender?: PushSender;
+    repo?: PushSubscriptionRepo;
   } = {}) {
     if (options.vapidPublicKey && options.vapidPrivateKey) {
       webPush.setVapidDetails(
@@ -31,13 +39,29 @@ export class WicketPushService {
       );
     }
     this.sender = options.sender ?? webPush;
+    this.repo = options.repo;
   }
 
-  subscribe(sub: PushSubscription): void {
+  async hydrate(): Promise<void> {
+    if (!this.repo) return;
+    const saved = await this.repo.list();
+    this.subscriptions.clear();
+    for (const sub of saved) {
+      this.subscriptions.set(sub.endpoint, sub);
+    }
+  }
+
+  async subscribe(sub: PushSubscription): Promise<void> {
+    if (this.repo) {
+      await this.repo.upsert(sub);
+    }
     this.subscriptions.set(sub.endpoint, sub);
   }
 
-  unsubscribe(endpoint: string): void {
+  async unsubscribe(endpoint: string): Promise<void> {
+    if (this.repo) {
+      await this.repo.delete(endpoint);
+    }
     this.subscriptions.delete(endpoint);
   }
 
@@ -69,6 +93,9 @@ export class WicketPushService {
       } catch (err) {
         if (isExpiredPushError(err)) {
           this.subscriptions.delete(endpoint);
+          if (this.repo) {
+            await this.repo.delete(endpoint);
+          }
           removed += 1;
         }
       }

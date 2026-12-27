@@ -4,7 +4,7 @@ export interface TeamRoster {
   readonly bowlers: readonly string[];
 }
 
-export const DEMO_MATCH_ID = "demo-match";
+export const DEMO_MATCH_ID = "demo";
 export const DEMO_MATCH_NAME = "Mumbai Meteors vs Bengaluru Bolts";
 
 export const TEAM_A: TeamRoster = {

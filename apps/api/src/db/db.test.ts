@@ -6,17 +6,22 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getCycleCutoff, pruneOldCycles } from "./maintenance.js";
 import { seedDatabase } from "./seed.js";
 
-const migrationPath = path.resolve(
-  import.meta.dirname,
-  "../../prisma/migrations/0001_init/migration.sql"
-);
+const migrationPaths = [
+  path.resolve(import.meta.dirname, "../../prisma/migrations/0001_init/migration.sql"),
+  path.resolve(
+    import.meta.dirname,
+    "../../prisma/migrations/0002_push_subscriptions/migration.sql"
+  )
+];
 
 let pg: PGlite;
 
 beforeEach(async () => {
   pg = new PGlite();
-  const rawSql = readFileSync(migrationPath, "utf8");
-  await pg.exec(rawSql);
+  for (const migrationPath of migrationPaths) {
+    const rawSql = readFileSync(migrationPath, "utf8");
+    await pg.exec(rawSql);
+  }
 });
 
 afterEach(async () => {
@@ -78,6 +83,22 @@ describe("Database schema constraints (real PostgreSQL via PGlite)", () => {
         `INSERT INTO "Prediction" ("id", "userId", "matchId", "cycle", "innings", "over", "bucket")
          VALUES ($1, $2, $3, $4, $5, $6, '6-10')`,
         ["p2", "u1", "m1", 1, 1, 2]
+      )
+    ).rejects.toMatchObject({ code: "23505" });
+  });
+
+  it("rejects duplicate PushSubscription.endpoint", async () => {
+    await pg.query(
+      `INSERT INTO "PushSubscription" ("id", "endpoint", "p256dh", "auth")
+       VALUES ($1, $2, $3, $4)`,
+      ["ps1", "https://fcm.googleapis.com/fcm/send/abc", "p256dh-key", "auth-key"]
+    );
+
+    await expect(
+      pg.query(
+        `INSERT INTO "PushSubscription" ("id", "endpoint", "p256dh", "auth")
+         VALUES ($1, $2, $3, $4)`,
+        ["ps2", "https://fcm.googleapis.com/fcm/send/abc", "p256dh-key-2", "auth-key-2"]
       )
     ).rejects.toMatchObject({ code: "23505" });
   });
@@ -169,7 +190,7 @@ describe("seedDatabase and 50-cycle retention", () => {
       }
     } as unknown as Pick<PrismaClient, "ball" | "commentary" | "summary">;
 
-    const res = await pruneOldCycles(fakeDb, "demo-match", 55);
+    const res = await pruneOldCycles(fakeDb, "demo", 55);
     expect(res).toEqual({
       ballsDeleted: 120,
       commentariesDeleted: 120,
@@ -181,7 +202,7 @@ describe("seedDatabase and 50-cycle retention", () => {
       { table: "summary", lt: 6 }
     ]);
 
-    const noop = await pruneOldCycles(fakeDb, "demo-match", 50);
+    const noop = await pruneOldCycles(fakeDb, "demo", 50);
     expect(noop).toEqual({
       ballsDeleted: 0,
       commentariesDeleted: 0,

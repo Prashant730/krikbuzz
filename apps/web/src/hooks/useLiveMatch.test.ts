@@ -108,8 +108,8 @@ describe("mergeBalls pure logic", () => {
   });
 
   it("builds WS URL with newest since parameter", () => {
-    expect(buildWsUrl("ws://api.example.com/", "demo-match", 42)).toBe(
-      "ws://api.example.com/ws?matchId=demo-match&since=42"
+    expect(buildWsUrl("ws://api.example.com/", "demo", 42)).toBe(
+      "ws://api.example.com/ws?matchId=demo&since=42"
     );
   });
 });
@@ -148,7 +148,7 @@ describe("useLiveMatch hook", () => {
     expect(requestedSince[0]).toBe("0");
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(FakeWebSocket.instances[0]!.url).toBe(
-      "ws://localhost:3000/ws?matchId=demo-match&since=2"
+      "ws://localhost:3000/ws?matchId=demo&since=2"
     );
 
     const ws1 = FakeWebSocket.instances[0]!;
@@ -181,7 +181,7 @@ describe("useLiveMatch hook", () => {
       { timeout: 3000 }
     );
     expect(FakeWebSocket.instances[1]!.url).toBe(
-      "ws://localhost:3000/ws?matchId=demo-match&since=5"
+      "ws://localhost:3000/ws?matchId=demo&since=5"
     );
   });
 

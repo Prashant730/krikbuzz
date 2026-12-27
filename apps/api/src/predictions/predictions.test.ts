@@ -167,7 +167,7 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
         getSecret: () => SECRET,
         repo,
         getMatchContext: (id) =>
-          id === "demo-match"
+          id === "demo"
             ? {
                 getState: () => state,
                 runInBallQueue: (fn) => queue.add(fn),
@@ -184,7 +184,7 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
 
     // Current over (over 1) is late -> 409
     const late = await request(app)
-      .post("/api/matches/demo-match/predictions")
+      .post("/api/matches/demo/predictions")
       .set("Authorization", `Bearer ${token}`)
       .send({ innings: 1, over: 1, bucket: "6-10" });
     expect(late.status).toBe(409);
@@ -192,11 +192,11 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
     // Two tabs race on next over (over 2) -> exactly one row created!
     const [tab1, tab2] = await Promise.all([
       request(app)
-        .post("/api/matches/demo-match/predictions")
+        .post("/api/matches/demo/predictions")
         .set("Authorization", `Bearer ${token}`)
         .send({ innings: 1, over: 2, bucket: "6-10" }),
       request(app)
-        .post("/api/matches/demo-match/predictions")
+        .post("/api/matches/demo/predictions")
         .set("Authorization", `Bearer ${token}`)
         .send({ innings: 1, over: 2, bucket: "0-5" })
     ]);
@@ -221,7 +221,7 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
       wicket: null
     });
     const afterStart = await request(app)
-      .post("/api/matches/demo-match/predictions")
+      .post("/api/matches/demo/predictions")
       .set("Authorization", `Bearer ${token}`)
       .send({ innings: 1, over: 2, bucket: "11+" });
     expect(afterStart.status).toBe(409);
@@ -234,7 +234,7 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
     });
     await repo.createPrediction({
       userId: "u1",
-      matchId: "demo-match",
+      matchId: "demo",
       cycle: 1,
       innings: 1,
       over: 2,
@@ -242,7 +242,7 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
     });
     await repo.createPrediction({
       userId: "u2",
-      matchId: "demo-match",
+      matchId: "demo",
       cycle: 1,
       innings: 1,
       over: 3,
@@ -304,7 +304,7 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
 
     let broadcast: LeaderboardEntry[] = [];
     const firstRun = await recoverUnscoredOvers({
-      matchId: "demo-match",
+      matchId: "demo",
       repo,
       oversPerInnings: 20,
       onLeaderboard: (entries) => {
@@ -322,12 +322,12 @@ describe("predictions routes, lock queue, void over, and idempotent scoring", ()
 
     // Rescoring adds nothing!
     const secondRun = await recoverUnscoredOvers({
-      matchId: "demo-match",
+      matchId: "demo",
       repo,
       oversPerInnings: 20
     });
     expect(secondRun).toBe(0);
-    const lb = await repo.getLeaderboard("demo-match");
+    const lb = await repo.getLeaderboard("demo");
     expect(lb[0]!.points).toBe(10);
   });
 });

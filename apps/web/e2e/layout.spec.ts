@@ -18,7 +18,7 @@ for (const theme of ["light", "dark"] as const) {
         body: JSON.stringify({
           matches: [
             {
-              id: "demo-match",
+              id: "demo",
               name: "Mumbai Meteors vs Bengaluru Bolts",
               teamA: "Mumbai Meteors",
               teamB: "Bengaluru Bolts",
@@ -102,7 +102,7 @@ for (const theme of ["light", "dark"] as const) {
             {
               type: "chat",
               id: "c1",
-              matchId: "demo-match",
+              matchId: "demo",
               userId: "u2",
               name: "Arjun Nair",
               text: "Great boundary!",

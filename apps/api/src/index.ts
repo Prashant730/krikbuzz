@@ -17,6 +17,7 @@ import { prisma } from "./db/client.js";
 import { createPrismaCommentaryRepo } from "./db/commentary-repo.js";
 import { createPrismaMatchesRepo } from "./db/matches-repo.js";
 import { createPrismaPredictionsRepo } from "./db/predictions-repo.js";
+import { createPrismaPushRepo } from "./db/push-repo.js";
 import { createPrismaSummaryRepo } from "./db/summary-repo.js";
 import { createPrismaSimulatorStore } from "./db/simulator-repo.js";
 import { logger } from "./lib/logger.js";
@@ -56,8 +57,10 @@ async function main() {
   const pushService = new WicketPushService({
     vapidPublicKey: process.env.VAPID_PUBLIC_KEY,
     vapidPrivateKey: process.env.VAPID_PRIVATE_KEY,
-    vapidSubject: process.env.VAPID_SUBJECT
+    vapidSubject: process.env.VAPID_SUBJECT,
+    repo: createPrismaPushRepo(prisma)
   });
+  await pushService.hydrate();
 
   const handle = await createFullServer({
     jwtSecret,

@@ -20,7 +20,7 @@ function makeMemoryStore(
   failNext: { count: number };
 } {
   const match: MatchRecordSnapshot = {
-    id: "demo-match",
+    id: "demo",
     seed: "seed-xyz",
     cycle: 1,
     cycleStartSeq: 0,
@@ -63,8 +63,8 @@ describe("MatchSimulator", () => {
   it("produces identical match for the same seed", async () => {
     const a = makeMemoryStore({ oversPerInnings: 2 });
     const b = makeMemoryStore({ oversPerInnings: 2 });
-    const simA = new MatchSimulator({ matchId: "demo-match", store: a.store });
-    const simB = new MatchSimulator({ matchId: "demo-match", store: b.store });
+    const simA = new MatchSimulator({ matchId: "demo", store: a.store });
+    const simB = new MatchSimulator({ matchId: "demo", store: b.store });
     await simA.init();
     await simB.init();
 
@@ -79,7 +79,7 @@ describe("MatchSimulator", () => {
 
   it("restores mid-innings from DB and continues deterministically", async () => {
     const ref = makeMemoryStore({ oversPerInnings: 2 });
-    const simRef = new MatchSimulator({ matchId: "demo-match", store: ref.store });
+    const simRef = new MatchSimulator({ matchId: "demo", store: ref.store });
     await simRef.init();
     for (let i = 0; i < 12; i += 1) {
       await simRef.tick();
@@ -90,7 +90,7 @@ describe("MatchSimulator", () => {
     resumed.balls.push(...ref.balls.slice(0, 6));
     resumed.match.lastSeq = ref.balls[5]!.seq;
     const simResumed = new MatchSimulator({
-      matchId: "demo-match",
+      matchId: "demo",
       store: resumed.store
     });
     await simResumed.init();
@@ -103,7 +103,7 @@ describe("MatchSimulator", () => {
 
   it("runs concurrent timer + simulate calls through concurrency-1 queue with zero duplicates", async () => {
     const mem = makeMemoryStore({ oversPerInnings: 2 });
-    const sim = new MatchSimulator({ matchId: "demo-match", store: mem.store });
+    const sim = new MatchSimulator({ matchId: "demo", store: mem.store });
     await sim.init();
 
     await Promise.all([
@@ -123,7 +123,7 @@ describe("MatchSimulator", () => {
   it("pauses without advancing state on DB failure and retries cleanly", async () => {
     const mem = makeMemoryStore({ oversPerInnings: 2 });
     const sim = new MatchSimulator({
-      matchId: "demo-match",
+      matchId: "demo",
       store: mem.store,
       retryPauseMs: 50
     });
@@ -143,7 +143,7 @@ describe("MatchSimulator", () => {
 
   it("completes two full cycles with non-resetting seq and advancing cycleStartSeq", async () => {
     const mem = makeMemoryStore({ oversPerInnings: 1 });
-    const sim = new MatchSimulator({ matchId: "demo-match", store: mem.store });
+    const sim = new MatchSimulator({ matchId: "demo", store: mem.store });
     await sim.init();
 
     // Run until cycle 1 completes
@@ -179,14 +179,14 @@ describe("MatchSimulator", () => {
   it("rejects invalid forced outcome via simulate HTTP endpoint", async () => {
     const secret = "admin-test-secret-key-123456";
     const mem = makeMemoryStore({ oversPerInnings: 2 });
-    const sim = new MatchSimulator({ matchId: "demo-match", store: mem.store });
+    const sim = new MatchSimulator({ matchId: "demo", store: mem.store });
     await sim.init();
 
     const router = express.Router();
     router.use(
       createSimulateRouter({
         getSecret: () => secret,
-        getSimulator: (id) => (id === "demo-match" ? sim : undefined)
+        getSimulator: (id) => (id === "demo" ? sim : undefined)
       })
     );
     const app = createApp({ apiRouter: router });
@@ -196,13 +196,13 @@ describe("MatchSimulator", () => {
     );
 
     const bad = await request(app)
-      .post("/api/matches/demo-match/simulate")
+      .post("/api/matches/demo/simulate")
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ outcome: "triple_six" });
     expect(bad.status).toBe(400);
 
     const ok = await request(app)
-      .post("/api/matches/demo-match/simulate")
+      .post("/api/matches/demo/simulate")
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ outcome: "four" });
     expect(ok.status).toBe(201);

@@ -1,6 +1,20 @@
 import { Bell } from "lucide-react";
 import { useState } from "react";
 
+export function urlBase64ToUint8Array(
+  base64String: string
+): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const buffer = new ArrayBuffer(raw.length);
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < raw.length; i += 1) {
+    bytes[i] = raw.charCodeAt(i);
+  }
+  return bytes;
+}
+
 async function subscribe() {
   if (!("serviceWorker" in navigator)) return;
   const res = await fetch("/api/push/key");
@@ -9,7 +23,7 @@ async function subscribe() {
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: publicKey
+    applicationServerKey: urlBase64ToUint8Array(publicKey)
   });
   const saved = await fetch("/api/push/subscribe", {
     method: "POST",
