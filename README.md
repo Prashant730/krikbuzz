@@ -1,6 +1,15 @@
 # Krikbuzz Live
 
-Mobile-first real-time T20 cricket match centre with grounded AI commentary, factual Ask the Match, live fan chat moderation, over predictions, and cumulative leaderboard.
+Mobile-first real-time T20 cricket match centre with 3 concurrent looping matches (`demo`, `delhi-chennai`, `kolkata-hyderabad`), grounded broadcast-style AI commentary, factual Ask the Match, live fan chat moderation, over predictions, cumulative leaderboard, and an admin panel.
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full system diagram, data model, recovery flows, AI guardrails, and 100k-fan scaling plan.
+
+## Live URLs
+
+- **Full-stack (API + WebSocket + Web — use for contract tests):** `https://krikbuzz-nnjm.onrender.com` (`/api/health`, `/ws`, `/live`, `/admin`)
+- **Frontend mirror (Vercel, connected to Render API/WSS):** `https://krikbuzz-gilt.vercel.app/live`
+
+*(Render free tier sleeps after ~15 minutes idle; first request can take 30–50 s to wake.)*
 
 ## Quick Setup
 
@@ -28,9 +37,9 @@ pnpm --filter @krikbuzz/web test:e2e
 
 ## Architecture
 
-- **`packages/shared`**: Single source of truth for Zod v4 API/WebSocket contracts (`contracts.ts`), fictional T20 squads (`teams.ts`), and the pure cricket rules engine `applyBall(state, ball)` (`engine.ts`).
-- **`apps/web`**: Vite + React 19 + React Router 8 + custom Pitchside CSS (`apps/web/src/ui/krikbuzz-ui.css`, `Figtree` + `Sora`, light/dark tokens from `360px`), TanStack Query, Zustand auth store (auto-logout on `401`), `react-virtuoso`, `partysocket/ws` (reconnect URL rebuild, gap refill, cycle reset, 2s polling fallback), `vite-plugin-pwa` offline scorecard, opt-in wicket push UI (`urlBase64ToUint8Array`), and Web Speech API voice Ask.
-- **`apps/api`**: Express 5, Helmet CSP, Pino redacted logs, `ws` WebSocket hub (`/ws?matchId=<id>&since=<seq>`), Prisma 6 + PostgreSQL (`0001_init`, `0002_push_subscriptions`), `p-queue` concurrency-1 simulator with `seedrandom` (match ID `demo`), transactional predictions scoring, chat moderation (`obscenity` + Hinglish + LRU cache + Groq 3s timeout), grounded AI commentary (`groq-sdk` → `@google/genai` → template with `opossum` circuit breakers & 429 backoff), factual Ask engine (14 intents), once-only innings summaries, Redis pub/sub scaling (`ioredis`), and persistent `web-push` wicket alerts.
+- **`packages/shared`**: Single source of truth for Zod v4 API/WebSocket contracts (`contracts.ts`), 3 fictional T20 match definitions (`teams.ts`: `demo`, `delhi-chennai`, `kolkata-hyderabad`), and the pure cricket rules engine `applyBall(state, ball)` (`engine.ts`).
+- **`apps/web`**: Vite + React 19 + React Router 8 + custom Pitchside CSS (`apps/web/src/ui/krikbuzz-ui.css`, `Figtree` + `Sora`, light/dark tokens from `360px`), shared single-socket `LiveMatchProvider` + `MatchSwitcher`, TanStack Query, Zustand auth store (auto-logout on `401`), `react-virtuoso`, `partysocket/ws` (reconnect URL rebuild, gap refill, cycle reset, 2s polling fallback), `vite-plugin-pwa` offline scorecard, opt-in wicket push UI (`urlBase64ToUint8Array`), Web Speech API voice Ask, and `/admin` control panel.
+- **`apps/api`**: Express 5, Helmet CSP, Pino redacted logs, `ws` WebSocket hub (`/ws?matchId=<id>&since=<seq>`), Prisma 6 + PostgreSQL (`0001_init`, `0002_push_subscriptions`), staggered per-match `p-queue` concurrency-1 simulators with `seedrandom` and `P2002` zero-downtime deploy resync, transactional predictions scoring, chat moderation (`obscenity` + Hinglish + self-harm guard + LRU cache + Groq 3s timeout), grounded broadcast AI commentary (`groq-sdk` → `@google/genai` → varied templates with `opossum` circuit breakers & 429 backoff), factual Ask engine (14 intents), once-only innings summaries, Redis pub/sub scaling (`ioredis`), persistent `web-push` wicket alerts, and `GET /api/admin/overview`.
 
 ## Environment Variables
 
@@ -42,6 +51,8 @@ See [`.env.example`](.env.example):
 - `GROQ_API_KEY`, `GROQ_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (optional; falls back cleanly to local filter/templates)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional; wicket push)
 - `VITE_API_BASE_URL`, `VITE_WS_BASE_URL` (optional; empty defaults to same-origin)
+- `ALLOWED_ORIGINS` (comma-separated exact origins for cross-origin deployments such as Vercel → Render)
+- `TRUST_PROXY` (defaults to `1` in production)
 
 ## Key Decisions
 
@@ -61,7 +72,7 @@ ADMIN_EMAIL=<your-evaluator-admin-email>
 ADMIN_PASSWORD=<strong-password>
 ```
 
-Log in at `/login` or `POST /api/auth/login` to receive a JWT with `role: "ADMIN"` for `POST /api/matches/:id/simulate`.
+Log in at `/login` or `POST /api/auth/login` to receive a JWT with `role: "ADMIN"` for `/admin`, `GET /api/admin/overview`, and `POST /api/matches/:id/simulate`.
 
 ## Missed-Ball Recovery
 
