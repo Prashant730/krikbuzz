@@ -2,7 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/((?!assets/|push-sw\\.js|theme-init\\.js|sw\\.js|workbox-.*|registerSW\\.js|manifest\\.webmanifest).*)",
+      "source": "/api/(.*)",
+      "destination": "https://krikbuzz-nnjm.onrender.com/api/$1"
+    },
+    {
+      "source": "/((?!api/|assets/|push-sw\\.js|theme-init\\.js|sw\\.js|workbox-.*|registerSW\\.js|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }
   ]

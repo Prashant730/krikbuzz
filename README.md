@@ -6,8 +6,10 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full system diagram, data model
 
 ## Live URLs
 
-- **Full-stack (API + WebSocket + Web — use for contract tests):** `https://krikbuzz-nnjm.onrender.com` (`/api/health`, `/ws`, `/live`, `/admin`)
-- **Frontend mirror (Vercel, connected to Render API/WSS):** `https://krikbuzz-gilt.vercel.app/live`
+> **Evaluator note:** All REST endpoints under `/api/*` work on **both** URLs (Vercel reverse-proxies `/api/*` to Render). For direct WebSocket contract tests (`/ws?matchId=demo&since=<seq>`), connect to the Render origin **`wss://krikbuzz-nnjm.onrender.com/ws`** (Vercel does not proxy WebSocket upgrades; the Vercel web app connects to `wss://krikbuzz-nnjm.onrender.com/ws` automatically).
+
+- **Full-stack API + WebSocket + Web:** `https://krikbuzz-nnjm.onrender.com` (`/api/health`, `/ws`, `/live`, `/admin`)
+- **Submitted frontend (Vercel, `/api/*` proxied to Render):** `https://krikbuzz-gilt.vercel.app/live`
 
 *(Render free tier sleeps after ~15 minutes idle; first request can take 30–50 s to wake.)*
 
