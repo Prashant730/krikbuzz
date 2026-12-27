@@ -229,4 +229,37 @@ describe("MatchSimulator", () => {
     expect(replica.getState()?.runs).toBe(10);
     expect(replica.getState()?.lastSeq).toBe(b2!.seq);
   });
+
+  it("resyncs from DB and advances when saveBallAndMatchState hits P2002 (overlapping deploy race)", async () => {
+    const mem = makeMemoryStore({ oversPerInnings: 2 });
+    const oldInstance = new MatchSimulator({ matchId: "demo", store: mem.store });
+    await oldInstance.init();
+    await oldInstance.tick("single"); // seq=1
+
+    // New instance boots when DB is still at seq=1
+    const newInstance = new MatchSimulator({ matchId: "demo", store: mem.store });
+    await newInstance.init();
+
+    // Old instance writes seq=2 right before shutting down
+    await oldInstance.tick("four");
+    expect(mem.balls.map((b) => b.seq)).toEqual([1, 2]);
+
+    // Wrap saveBallAndMatchState to emit Prisma P2002 on duplicate seq
+    const originalSave = mem.store.saveBallAndMatchState.bind(mem.store);
+    mem.store.saveBallAndMatchState = (matchId, ball, meta) => {
+      if (mem.balls.some((b) => b.seq === ball.seq)) {
+        const err = Object.assign(new Error("Unique constraint failed"), {
+          code: "P2002"
+        });
+        return Promise.reject(err);
+      }
+      return originalSave(matchId, ball, meta);
+    };
+
+    const next = await newInstance.tick("six");
+    expect(next!.seq).toBe(3);
+    expect(next!.runsBat).toBe(6);
+    expect(mem.balls.map((b) => b.seq)).toEqual([1, 2, 3]);
+    expect(newInstance.getState()?.lastSeq).toBe(3);
+  });
 });
