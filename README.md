@@ -28,14 +28,43 @@ For local dev with hot reload:
 - API: `pnpm --filter @krikbuzz/api dev` (port `3000`)
 - Web: `pnpm --filter @krikbuzz/web dev` (port `5173`, proxies `/api` and `/ws` to `3000`)
 
+## API & WebSocket Contract
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/health` | `{ status: "ok" }` |
+| `POST /api/auth/signup` | `{ email, password, name }` → `201 { token, user }` (lowercase email, 8+ password, always `FAN`) |
+| `POST /api/auth/login` | `{ email, password }` → `200 { token, user }` (identical `401` on wrong email/password, rate limited) |
+| `GET /api/matches` | Lists all 3 live matches (`demo` first) with `score`, `cycleStartSeq`, `lastSeq` |
+| `GET /api/matches/:id/balls?since=<seq>` | `{ balls }`, all deliveries with `seq > since` in ascending order |
+| `POST /api/matches/:id/predictions` | `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`); auth; locked in ball queue |
+| `GET /api/matches/:id/predictions/me` | Auth; user's predictions across cycles |
+| `GET /api/matches/:id/leaderboard` | Public; cumulative points across all cycles |
+| `GET /api/matches/:id/chat` | Public chat history for match |
+| `POST /api/matches/:id/chat` | `{ text }` (1–300 chars); auth; `5/10s` (`429`); abuse blocked (`422`) |
+| `POST /api/matches/:id/ask` | `{ question }` → `{ answer, intent }`; auth; deterministic stats only |
+| `POST /api/matches/:id/simulate` | `{ outcome? }`; **admin only** (DB role re-checked) |
+| `GET /api/admin/overview` | Read-only telemetry (counts, booleans, model names — no secrets); **admin only** |
+| `GET /api/push/key`, `POST /api/push/subscribe` | Public VAPID key & Postgres-persisted wicket push subscription |
+| `WS /ws?matchId=<id>&since=<seq>` | Streams `ball`, `commentary`, `chat`, `leaderboard`, `summary` (`4404` on unknown match) |
+
 ## Verification Commands
 
 ```bash
+pnpm build
 pnpm typecheck
 pnpm lint
 pnpm test
 pnpm --filter @krikbuzz/web test:e2e
 ```
+
+Verified on the live production deployment (`fc69c22` / `aa0b2ad` / `d4f6371`):
+- `pnpm build`, `pnpm typecheck`, `pnpm lint` (`eslint .`): **passed (`0` errors)**
+- `pnpm test`: **`27/27` test files, `179/179` tests passed** (includes real PostgreSQL schema tests via PGlite)
+- `verify-50-ws.mjs` on Render: **`50/50`** clients received `seq=752` (`spread=322ms`), **`10/10`** reconnected recovered `seq 753..754` (`gaps=0`, `duplicates=0`)
+- Unmocked `live-flow.spec.ts` on Vercel → Render → Neon: **passed** (signup, live WS + AI commentary, predict, chat, ask, `0` axe violations)
+- All 3 matches streaming cached `source: "ai"` commentary live (`demo`, `delhi-chennai`, `kolkata-hyderabad`)
+- All Vercel `/api/*` REST routes verified proxying to Render (`{"status":"ok"}`, `401` unauth `/api/admin/overview`, `404` unknown route JSON)
 
 ## Architecture
 
@@ -64,6 +93,7 @@ See [`.env.example`](.env.example):
 4. **Prisma 6 + PGlite testing**: Pinned Prisma `6.19.3` for stability. Automated schema tests execute the real `0001_init` and `0002_push_subscriptions` SQL migrations in memory via `@electric-sql/pglite`.
 5. **Simulated visual shot positions**: The ball contract has no shot coordinates, so the Wagon wheel and Pitch map derive positions deterministically from `seq` and are explicitly labeled as simulated in the UI.
 6. **Persistent wicket push**: Push subscriptions are stored in PostgreSQL (`PushSubscription`), hydrated on boot, base64url-decoded in the browser, and deleted automatically on `404`/`410` responses. Generate VAPID keys with `npx web-push generate-vapid-keys`.
+7. **Zero-downtime deploy resync (`P2002`)**: During overlapping container deploys, if an outgoing instance writes `seq = N` right after the new instance boots from `N - 1`, hitting Prisma `P2002` triggers a single `await this.init()` resync from PostgreSQL instead of retrying the stale `seq` forever. The interval skips firing while `queue.size > 0` to prevent pile-ups.
 
 ## Evaluator Admin Login
 
@@ -104,10 +134,19 @@ Log in at `/login` or `POST /api/auth/login` to receive a JWT with `role: "ADMIN
 
 This repository includes [`Dockerfile`](Dockerfile), [`railway.json`](railway.json) (`sleepApplication: false`), [`render.yaml`](render.yaml), and [`apps/web/vercel.json`](apps/web/vercel.json).
 
-- **Option A — Railway / Render (single-origin, simplest):** Deploy the `Dockerfile` with `DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, and `VAPID_*`.
+- **Option A — Railway / Render (single-origin, simplest):** Deploy the `Dockerfile` (runs `node apps/api/node_modules/prisma/build/index.js migrate deploy`, `seed.js`, and `index.js` directly — no `pnpm` required in the runtime image) with a **direct (non-pooled)** Neon/Postgres `DATABASE_URL` (`?sslmode=require`), `JWT_SECRET` (32+ chars), `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, and `VAPID_*`.
 - **Option B — Vercel (web) + Render (API):**
   - **Render:** Create a Docker Web Service from this repo using `render.yaml`, set the env vars above, and set `ALLOWED_ORIGINS=https://your-app.vercel.app`.
-  - **Vercel:** Set Root Directory to `apps/web`, Install Command `pnpm install --frozen-lockfile`, Build Command `cd ../.. && pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build`, Output Directory `dist`, and env vars `VITE_API_BASE_URL=https://your-api.onrender.com` and `VITE_WS_BASE_URL=wss://your-api.onrender.com`.
+  - **Vercel:** Set Root Directory to `apps/web`, Install Command `cd ../.. && pnpm install --frozen-lockfile`, Build Command `cd ../.. && pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build`, Output Directory `dist`, and env vars `VITE_API_BASE_URL=https://your-api.onrender.com` and `VITE_WS_BASE_URL=wss://your-api.onrender.com`. [`apps/web/vercel.json`](apps/web/vercel.json) proxies `/api/*` HTTP routes to Render while preserving SPA routing.
+
+## Known Limitations
+
+- **Multi-instance Redis (G1)**: Implemented with `ioredis` and unit-tested with mocks, but not yet verified against two live instances on Render (`REDIS_URL` is unset; running single-instance).
+- **Real-device bonus checks**: Wicket push (`VAPID_PUBLIC_KEY` live on `/api/push/key`), Voice Ask, and offline PWA scorecard are unit-tested and deployed, not manually verified on a physical phone.
+- **Simulated shot visuals**: Wagon wheel and Pitch map positions are deterministically hashed from `seq` (explicitly labeled as simulated in the UI).
+- **Render free-tier sleep**: The Render free service spins down after ~15 min idle (30–50 s cold start). An external uptime ping to `/api/health` keeps it warm.
+- **Vercel WebSocket proxy**: Vercel rewrites proxy HTTP `/api/*` only; direct WebSocket upgrades use `wss://krikbuzz-nnjm.onrender.com/ws`.
+- **Moderation fail-open**: If Groq times out (3 s) or rate-limits, moderation falls back to the local filter so legitimate fan chat is never blocked.
 
 Once deployed, verify on the live URL:
 
