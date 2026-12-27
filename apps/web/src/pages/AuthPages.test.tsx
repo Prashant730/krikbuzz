@@ -2,20 +2,26 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "@/App";
 import { AuthProvider } from "@/lib/auth-context";
 import { useAuthStore } from "@/lib/auth-store";
 import { ThemeProvider } from "@/lib/theme";
 import { server } from "@/mocks/server";
 
-beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
+beforeAll(() => {
+  vi.stubGlobal("WebSocket", undefined);
+  server.listen({ onUnhandledFrame: "bypass" });
+});
 afterEach(() => {
   server.resetHandlers();
   useAuthStore.getState().clearSession();
   cleanup();
 });
-afterAll(() => server.close());
+afterAll(() => {
+  server.close();
+  vi.unstubAllGlobals();
+});
 
 function renderAt(path: string) {
   return render(

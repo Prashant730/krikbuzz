@@ -214,4 +214,87 @@ describe("auth routes and role middleware", () => {
     });
     expect(third.status).toBe(429);
   });
+
+  it("rate limits signup spam and login password spraying by IP", async () => {
+    const repo = makeMemoryRepo();
+    const router = express.Router();
+    router.use(
+      createAuthRouter({
+        repo,
+        jwtSecret: SECRET,
+        signupLimiter: new RateLimiterMemory({ points: 1, duration: 60 }),
+        loginIpLimiter: new RateLimiterMemory({ points: 2, duration: 60 }),
+        loginLimiter: new RateLimiterMemory({ points: 10, duration: 60 })
+      })
+    );
+    const app = createApp({ apiRouter: router });
+
+    expect(
+      (
+        await request(app).post("/api/auth/signup").send({
+          email: "one@example.com",
+          password: "strongpassword",
+          name: "One"
+        })
+      ).status
+    ).toBe(201);
+    expect(
+      (
+        await request(app).post("/api/auth/signup").send({
+          email: "two@example.com",
+          password: "strongpassword",
+          name: "Two"
+        })
+      ).status
+    ).toBe(429);
+
+    expect(
+      (
+        await request(app).post("/api/auth/login").send({
+          email: "a@example.com",
+          password: "wrong"
+        })
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await request(app).post("/api/auth/login").send({
+          email: "b@example.com",
+          password: "wrong"
+        })
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await request(app).post("/api/auth/login").send({
+          email: "c@example.com",
+          password: "wrong"
+        })
+      ).status
+    ).toBe(429);
+  });
+
+  it("rejects demoted admin immediately when resolveUserRole returns FAN", async () => {
+    const router = express.Router();
+    router.post(
+      "/admin-checked",
+      requireAuth(() => SECRET),
+      requireRole("ADMIN", () => Promise.resolve("FAN")),
+      (_req, res) => {
+        res.json({ ok: true });
+      }
+    );
+    const app = createApp({ apiRouter: router });
+    const adminToken = signToken(
+      { id: "a1", email: "admin@example.com", name: "Admin", role: "ADMIN" },
+      SECRET
+    );
+    expect(
+      (
+        await request(app)
+          .post("/api/admin-checked")
+          .set("Authorization", `Bearer ${adminToken}`)
+      ).status
+    ).toBe(403);
+  });
 });

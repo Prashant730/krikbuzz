@@ -16,6 +16,13 @@ export function createPrismaAuthRepo(
         passwordHash: row.passwordHash
       };
     },
+    async findRoleById(userId) {
+      const row = await db.user.findUnique({
+        where: { id: userId },
+        select: { role: true }
+      });
+      return row?.role ?? null;
+    },
     async createUser({ email, passwordHash, name }) {
       const row = await db.user.create({
         data: { email, passwordHash, name, role: "FAN" },

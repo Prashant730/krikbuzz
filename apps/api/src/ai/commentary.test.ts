@@ -64,6 +64,12 @@ describe("CommentaryService", () => {
     );
     expect(
       validateCommentaryLine(
+        "Over 0.1: Aarav Rao cracks 4 off Harsh Gowda.",
+        b
+      )
+    ).toBe(true);
+    expect(
+      validateCommentaryLine(
         "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen",
         b
       )

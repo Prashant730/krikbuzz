@@ -208,4 +208,25 @@ describe("MatchSimulator", () => {
     expect(ok.status).toBe(201);
     expect((ok.body as { ball: BallMessage }).ball.runsBat).toBe(4);
   });
+
+  it("syncs replica in-memory state via applyExternalBall without DB ticks", async () => {
+    const leaderMem = makeMemoryStore({ oversPerInnings: 1 });
+    const leader = new MatchSimulator({ matchId: "demo", store: leaderMem.store });
+    await leader.init();
+
+    const replica = new MatchSimulator({ matchId: "demo", store: leaderMem.store });
+    await replica.init();
+
+    const b1 = await leader.tick("four");
+    const b2 = await leader.tick("six");
+    expect(b1).not.toBeNull();
+    expect(b2).not.toBeNull();
+
+    replica.applyExternalBall(b1!);
+    replica.applyExternalBall(b1!); // duplicate ignored
+    replica.applyExternalBall(b2!);
+
+    expect(replica.getState()?.runs).toBe(10);
+    expect(replica.getState()?.lastSeq).toBe(b2!.seq);
+  });
 });

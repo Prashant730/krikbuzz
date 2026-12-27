@@ -14,8 +14,8 @@ export default defineConfig({
         name: "Krikbuzz Live",
         short_name: "Krikbuzz",
         description: "Real-time cricket match centre with grounded AI",
-        theme_color: "#047857",
-        background_color: "#0b1114",
+        theme_color: "#0f3d2e",
+        background_color: "#f2f4f1",
         display: "standalone",
         start_url: "/live"
       },

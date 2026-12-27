@@ -11,7 +11,8 @@ import {
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
 import { WicketPushButton } from "@/components/WicketPushButton";
-import { useLiveMatch } from "@/hooks/useLiveMatch";
+import { useLiveMatch, type UseLiveMatchResult } from "@/hooks/useLiveMatch";
+import { useOptionalLiveMatchContext } from "@/lib/live-match-context";
 import {
   loadScorecardSnapshot,
   saveScorecardSnapshot
@@ -34,9 +35,13 @@ interface LivePageProps {
 function buildMatchDetails(
   match: MatchSummary,
   balls: BallMessage[]
-): { crease: CreaseStats | null; scorecard: ScorecardViewData | null } {
+): {
+  crease: CreaseStats | null;
+  scorecard: ScorecardViewData | null;
+  previousInnings: ScorecardViewData | null;
+} {
   if (balls.length === 0) {
-    return { crease: null, scorecard: null };
+    return { crease: null, scorecard: null, previousInnings: null };
   }
   try {
     const sorted = [...balls].sort((a, b) => a.seq - b.seq);
@@ -51,8 +56,14 @@ function buildMatchDetails(
     const striker = state.batters[state.striker];
     const nonStriker = state.batters[state.nonStriker];
     const bowler = state.bowlers[state.bowler];
+    const bowlerHasBowled =
+      bowler !== undefined &&
+      (bowler.legalBalls > 0 ||
+        bowler.runsConceded > 0 ||
+        bowler.wides > 0 ||
+        bowler.noBalls > 0);
     const crease: CreaseStats | null =
-      striker && nonStriker && bowler
+      striker && nonStriker
         ? {
             striker: {
               name: striker.name,
@@ -64,12 +75,16 @@ function buildMatchDetails(
               runs: nonStriker.runs,
               balls: nonStriker.ballsFaced
             },
-            bowler: {
-              name: bowler.name,
-              wickets: bowler.wickets,
-              runs: bowler.runsConceded,
-              overs: formatOvers(bowler.legalBalls)
-            }
+            ...(bowler && bowlerHasBowled
+              ? {
+                  bowler: {
+                    name: bowler.name,
+                    wickets: bowler.wickets,
+                    runs: bowler.runsConceded,
+                    overs: formatOvers(bowler.legalBalls)
+                  }
+                }
+              : {})
           }
         : null;
     const extrasTotal =
@@ -88,16 +103,32 @@ function buildMatchDetails(
       wickets: state.wickets,
       overs: formatOvers(state.legalBalls)
     };
-    return { crease, scorecard };
+    const prev = state.innings1Summary;
+    const previousInnings: ScorecardViewData | null =
+      state.innings === 2 && prev
+        ? {
+            battingTeam: prev.team,
+            bowlingTeam: state.teamB.name,
+            batters: Object.values(prev.batters),
+            bowlers: Object.values(prev.bowlers),
+            extrasTotal:
+              prev.extras.wide +
+              prev.extras.noball +
+              prev.extras.bye +
+              prev.extras.legbye,
+            extrasDetail: `wd ${prev.extras.wide}, nb ${prev.extras.noball}, b ${prev.extras.bye}, lb ${prev.extras.legbye}`,
+            totalRuns: prev.runs,
+            wickets: prev.wickets,
+            overs: formatOvers(prev.legalBalls)
+          }
+        : null;
+    return { crease, scorecard, previousInnings };
   } catch {
-    return { crease: null, scorecard: null };
+    return { crease: null, scorecard: null, previousInnings: null };
   }
 }
 
-export function LivePage({
-  commentaryBySeq: externalCommentary,
-  enableSocket = true
-}: LivePageProps) {
+function LivePageView({ live }: { live: UseLiveMatchResult }) {
   const {
     match,
     balls,
@@ -107,10 +138,7 @@ export function LivePage({
     loading,
     error,
     retry
-  } = useLiveMatch({
-    enableSocket,
-    externalCommentary
-  });
+  } = live;
   const effectiveStatus = useOnlineStatus(
     connectionStatus === "reconnecting" ? "reconnecting" : undefined
   );
@@ -141,27 +169,29 @@ export function LivePage({
   );
 
   const score = useMemo(() => (match ? mapScore(match) : null), [match]);
-  const { crease, scorecard } = useMemo(
-    () => (match ? buildMatchDetails(match, balls) : { crease: null, scorecard: null }),
+  const { crease, scorecard, previousInnings } = useMemo(
+    () =>
+      match
+        ? buildMatchDetails(match, balls)
+        : { crease: null, scorecard: null, previousInnings: null },
     [match, balls]
   );
 
   const nextOverNumber = (() => {
     if (!match) return null;
-    if (match.score.status === "innings_break") return 1;
-    if (match.score.status !== "live") return null;
+    if (match.score.status === "completed" || match.score.status === "innings_break") {
+      return 1;
+    }
     const currentOver = Math.min(
       match.oversPerInnings,
       Math.floor(match.score.legalBalls / 6) + 1
     );
-    return currentOver < match.oversPerInnings ? currentOver + 1 : null;
+    return currentOver < match.oversPerInnings ? currentOver + 1 : 1;
   })();
 
   const side = match ? (
     <>
-      {match.score.status === "live" &&
-        nextOverNumber !== null &&
-        nextOverNumber <= match.oversPerInnings && (
+      {nextOverNumber !== null && (
           <section className="kb-card kb-col" style={{ gap: 10 }}>
             <h2 style={{ marginBottom: 0 }}>Call over {nextOverNumber}</h2>
             <div className="kb-muted" style={{ fontSize: 14 }}>
@@ -262,7 +292,24 @@ export function LivePage({
       thisOver={thisOver}
       crease={crease}
       scorecard={scorecard}
+      previousInnings={previousInnings}
       side={side}
     />
   );
+}
+
+function StandaloneLivePage({
+  commentaryBySeq: externalCommentary,
+  enableSocket = true
+}: LivePageProps) {
+  const live = useLiveMatch({ enableSocket, externalCommentary });
+  return <LivePageView live={live} />;
+}
+
+export function LivePage(props: LivePageProps) {
+  const ctx = useOptionalLiveMatchContext();
+  if (ctx && !props.commentaryBySeq && props.enableSocket !== false) {
+    return <LivePageView live={ctx.live} />;
+  }
+  return <StandaloneLivePage {...props} />;
 }

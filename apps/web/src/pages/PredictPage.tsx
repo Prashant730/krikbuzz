@@ -18,24 +18,25 @@ import { Notice, Predict } from "@/ui/KrikbuzzUI";
 import { connectionMessage } from "@/ui/mappers";
 
 function getNextTargetOver(match: MatchSummary): {
+  cycle: number;
   innings: number;
   over: number;
 } {
   if (match.score.status === "completed") {
-    return { innings: 1, over: 1 };
+    return { cycle: match.cycle + 1, innings: 1, over: 1 };
   }
   if (match.score.status === "innings_break") {
-    return { innings: 2, over: 1 };
+    return { cycle: match.cycle, innings: 2, over: 1 };
   }
   const completedOvers = Math.floor(match.score.legalBalls / 6);
   const currentOver = Math.min(match.oversPerInnings, completedOvers + 1);
   if (currentOver < match.oversPerInnings) {
-    return { innings: match.score.innings, over: currentOver + 1 };
+    return { cycle: match.cycle, innings: match.score.innings, over: currentOver + 1 };
   }
-  return {
-    innings: match.score.innings === 1 ? 2 : 1,
-    over: 1
-  };
+  if (match.score.innings === 1) {
+    return { cycle: match.cycle, innings: 2, over: 1 };
+  }
+  return { cycle: match.cycle + 1, innings: 1, over: 1 };
 }
 
 interface PredictPageProps {
@@ -52,7 +53,7 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [lockedByServer, setLockedByServer] = useState(false);
+  const [lockedTargetKey, setLockedTargetKey] = useState<string | null>(null);
 
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
@@ -90,16 +91,21 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
   }, [loadData]);
 
   const target = match ? getNextTargetOver(match) : null;
+  const targetKey = target
+    ? `${target.cycle}:${target.innings}:${target.over}`
+    : null;
   const existingForTarget =
     match && target
       ? predictions.find(
           (p) =>
-            p.cycle === match.cycle &&
+            p.cycle === target.cycle &&
             p.innings === target.innings &&
             p.over === target.over
         )
       : undefined;
-  const isLocked = Boolean(existingForTarget) || lockedByServer;
+  const isLocked =
+    Boolean(existingForTarget) ||
+    (targetKey !== null && lockedTargetKey === targetKey);
 
   const handlePick = async (value: string) => {
     if (!match || !target || !token || isLocked || status === "offline" || submitting) {
@@ -126,9 +132,10 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
         typeof err === "object" &&
         err !== null &&
         "status" in err &&
-        err.status === 409
+        err.status === 409 &&
+        targetKey !== null
       ) {
-        setLockedByServer(true);
+        setLockedTargetKey(targetKey);
       }
     } finally {
       setSubmitting(false);
@@ -185,6 +192,7 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
             picked={existingForTarget?.bucket}
             locked={isLocked}
             message={statusMessage}
+            messageTone={existingForTarget ? "highlight" : "info"}
             disabled={!user || submitting || status === "offline"}
             onPick={(bucket) => void handlePick(bucket)}
           />

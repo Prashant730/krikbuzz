@@ -34,16 +34,6 @@ export function createAskRouter(options: {
       const matchId = String(req.params.id);
       const user = req.authUser!;
 
-      try {
-        await rateLimiter.consume(`ask:${user.id}`);
-      } catch {
-        throw new AppError(
-          429,
-          "RATE_LIMITED",
-          "Too many questions. Please wait a minute and try again."
-        );
-      }
-
       const state = options.getMatchState(matchId);
       if (state === undefined) {
         throw new AppError(404, "NOT_FOUND", "Match not found");
@@ -54,6 +44,16 @@ export function createAskRouter(options: {
         req.body,
         "Question must be 1 to 300 characters"
       );
+
+      try {
+        await rateLimiter.consume(`ask:${user.id}`);
+      } catch {
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          "Too many questions. Please wait a minute and try again."
+        );
+      }
 
       const result = await options.askService.answer(state, question);
       res.json(result);

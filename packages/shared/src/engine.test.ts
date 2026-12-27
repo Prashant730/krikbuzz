@@ -368,4 +368,9 @@ describe("cricket rules engine", () => {
     expect(tied.status).toBe("completed");
     expect(tied.result).toBe("Match tied");
   });
+
+  it("rejects balls whose over number does not match current state over", () => {
+    const s = init();
+    expect(() => applyBall(s, makeBall({ over: 2, ball: 1 }))).toThrow(/over/i);
+  });
 });

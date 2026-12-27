@@ -7,7 +7,8 @@ export function mergeChatMessages(
   const byId = new Map<string, ChatMessage>();
   for (const m of existing) byId.set(m.id, m);
   for (const m of incoming) byId.set(m.id, m);
-  return Array.from(byId.values()).sort((a, b) =>
-    a.createdAt.localeCompare(b.createdAt)
+  return Array.from(byId.values()).sort(
+    (a, b) =>
+      a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
   );
 }

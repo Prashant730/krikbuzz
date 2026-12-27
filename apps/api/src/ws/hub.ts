@@ -8,12 +8,17 @@ import { WebSocket, WebSocketServer } from "ws";
 import { logger } from "../lib/logger.js";
 
 export const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MB
+export const MAX_PAYLOAD_BYTES = 4096;
+export const MAX_REPLAY_BUFFER_MESSAGES = 500;
+export const DEFAULT_MAX_CONNECTIONS = 5_000;
+export const DEFAULT_MAX_CONNECTIONS_PER_IP = 200;
 export const DEFAULT_PING_INTERVAL_MS = 30_000;
 export const WS_CLOSE_UNKNOWN_MATCH = 4404;
 
 interface ClientEntry {
   ws: WebSocket;
   matchId: string;
+  ip: string;
   isAlive: boolean;
   mode: "buffering" | "live";
   buffer: WsMessage[];
@@ -26,13 +31,25 @@ export interface WsHubOptions {
   getBallsSince: (matchId: string, since: number) => Promise<BallMessage[]>;
   pingIntervalMs?: number;
   maxBufferedBytes?: number;
+  maxConnections?: number;
+  maxConnectionsPerIp?: number;
+  maxReplayBuffer?: number;
 }
 
 export class WsHub {
   private readonly wss: WebSocketServer;
   private readonly rooms = new Map<string, Set<ClientEntry>>();
+  private readonly ipCounts = new Map<string, number>();
   private readonly options: Required<
-    Pick<WsHubOptions, "matchExists" | "getBallsSince" | "maxBufferedBytes">
+    Pick<
+      WsHubOptions,
+      | "matchExists"
+      | "getBallsSince"
+      | "maxBufferedBytes"
+      | "maxConnections"
+      | "maxConnectionsPerIp"
+      | "maxReplayBuffer"
+    >
   >;
   private readonly pingTimer: ReturnType<typeof setInterval>;
 
@@ -40,11 +57,16 @@ export class WsHub {
     this.options = {
       matchExists: options.matchExists,
       getBallsSince: options.getBallsSince,
-      maxBufferedBytes: options.maxBufferedBytes ?? MAX_BUFFERED_BYTES
+      maxBufferedBytes: options.maxBufferedBytes ?? MAX_BUFFERED_BYTES,
+      maxConnections: options.maxConnections ?? DEFAULT_MAX_CONNECTIONS,
+      maxConnectionsPerIp:
+        options.maxConnectionsPerIp ?? DEFAULT_MAX_CONNECTIONS_PER_IP,
+      maxReplayBuffer: options.maxReplayBuffer ?? MAX_REPLAY_BUFFER_MESSAGES
     };
     this.wss = new WebSocketServer({
       server: options.server,
-      path: options.path ?? "/ws"
+      path: options.path ?? "/ws",
+      maxPayload: MAX_PAYLOAD_BYTES
     });
 
     this.wss.on("connection", (ws, req) => {
@@ -58,11 +80,37 @@ export class WsHub {
     this.pingTimer.unref();
   }
 
+  private getClientIp(req: http.IncomingMessage): string {
+    const forwarded = req.headers["x-forwarded-for"];
+    if (process.env.NODE_ENV === "production" && typeof forwarded === "string") {
+      const first = forwarded.split(",")[0]?.trim();
+      if (first) return first;
+    }
+    return req.socket.remoteAddress ?? "unknown";
+  }
+
   private async handleConnection(
     ws: WebSocket,
     req: http.IncomingMessage
   ): Promise<void> {
-    const reqUrl = new URL(req.url ?? "/ws", "http://localhost");
+    let reqUrl: URL;
+    try {
+      reqUrl = new URL(req.url ?? "/ws", "http://localhost");
+    } catch {
+      ws.close(WS_CLOSE_UNKNOWN_MATCH, "Invalid match query");
+      return;
+    }
+
+    const ip = this.getClientIp(req);
+    const currentIpCount = this.ipCounts.get(ip) ?? 0;
+    if (
+      this.getClientCount() >= this.options.maxConnections ||
+      currentIpCount >= this.options.maxConnectionsPerIp
+    ) {
+      ws.close(1013, "Too many connections");
+      return;
+    }
+
     const parsed = WsQuerySchema.safeParse({
       matchId: reqUrl.searchParams.get("matchId") ?? "",
       since: reqUrl.searchParams.get("since") ?? undefined
@@ -82,9 +130,20 @@ export class WsHub {
       return;
     }
 
+    // Re-check connection caps after async matchExists lookup
+    const ipAfter = this.ipCounts.get(ip) ?? 0;
+    if (
+      this.getClientCount() >= this.options.maxConnections ||
+      ipAfter >= this.options.maxConnectionsPerIp
+    ) {
+      ws.close(1013, "Too many connections");
+      return;
+    }
+
     const entry: ClientEntry = {
       ws,
       matchId,
+      ip,
       isAlive: true,
       mode: since === undefined ? "live" : "buffering",
       buffer: []
@@ -106,6 +165,7 @@ export class WsHub {
       this.rooms.set(matchId, room);
     }
     room.add(entry);
+    this.ipCounts.set(ip, ipAfter + 1);
 
     if (since === undefined) {
       return;
@@ -146,8 +206,10 @@ export class WsHub {
 
   private removeClient(entry: ClientEntry): void {
     const room = this.rooms.get(entry.matchId);
-    if (!room) return;
-    room.delete(entry);
+    if (!room || !room.delete(entry)) return;
+    const ipCount = (this.ipCounts.get(entry.ip) ?? 1) - 1;
+    if (ipCount <= 0) this.ipCounts.delete(entry.ip);
+    else this.ipCounts.set(entry.ip, ipCount);
     if (room.size === 0) {
       this.rooms.delete(entry.matchId);
     }
@@ -173,6 +235,11 @@ export class WsHub {
     const payload = JSON.stringify(msg);
     for (const entry of Array.from(room)) {
       if (entry.mode === "buffering") {
+        if (entry.buffer.length >= this.options.maxReplayBuffer) {
+          entry.ws.close(1013, "Replay buffer overflow");
+          this.removeClient(entry);
+          continue;
+        }
         entry.buffer.push(msg);
       } else {
         this.sendRaw(entry, payload);

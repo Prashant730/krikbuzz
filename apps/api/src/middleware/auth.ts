@@ -26,13 +26,29 @@ export function requireAuth(getSecret: () => string) {
   };
 }
 
-export function requireRole(role: UserRole) {
-  return (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+export function requireRole(
+  role: UserRole,
+  resolveUserRole?: (userId: string) => Promise<UserRole | null>
+) {
+  return async (
+    req: AuthenticatedRequest,
+    _res: Response,
+    next: NextFunction
+  ) => {
     if (!req.authUser) {
       throw new AppError(401, "UNAUTHORIZED", "Authentication required");
     }
     if (req.authUser.role !== role) {
       throw new AppError(403, "FORBIDDEN", "Insufficient permissions");
+    }
+    if (resolveUserRole) {
+      const currentRole = await resolveUserRole(req.authUser.id);
+      if (!currentRole) {
+        throw new AppError(401, "UNAUTHORIZED", "Authentication required");
+      }
+      if (currentRole !== role) {
+        throw new AppError(403, "FORBIDDEN", "Insufficient permissions");
+      }
     }
     next();
   };

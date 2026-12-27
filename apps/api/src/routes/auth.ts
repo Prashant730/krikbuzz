@@ -18,6 +18,7 @@ export interface AuthUserRecord extends User {
 
 export interface AuthUserRepo {
   findByEmail(email: string): Promise<AuthUserRecord | null>;
+  findRoleById?(userId: string): Promise<User["role"] | null>;
   createUser(input: {
     email: string;
     passwordHash: string;
@@ -38,6 +39,8 @@ export function createAuthRouter(options: {
   jwtSecret: string;
   jwtExpiresIn?: string;
   loginLimiter?: RateLimiterAbstract;
+  loginIpLimiter?: RateLimiterAbstract;
+  signupLimiter?: RateLimiterAbstract;
 }): Router {
   const router = Router();
   const loginLimiter =
@@ -46,11 +49,33 @@ export function createAuthRouter(options: {
       points: 10,
       duration: 15 * 60
     });
+  const loginIpLimiter =
+    options.loginIpLimiter ??
+    new RateLimiterMemory({
+      points: 30,
+      duration: 15 * 60
+    });
+  const signupLimiter =
+    options.signupLimiter ??
+    new RateLimiterMemory({
+      points: 10,
+      duration: 60 * 60
+    });
 
   router.post(
     "/auth/signup",
     validateBody(SignupRequestSchema),
     async (req, res) => {
+      try {
+        await signupLimiter.consume(req.ip ?? "unknown");
+      } catch {
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          "Too many signup attempts. Please wait and try again."
+        );
+      }
+
       const { email, password, name } = req.body as SignupRequest;
       const existing = await options.repo.findByEmail(email);
       if (existing) {
@@ -87,9 +112,10 @@ export function createAuthRouter(options: {
     validateBody(LoginRequestSchema),
     async (req, res) => {
       const { email, password } = req.body as LoginRequest;
-      const limiterKey = `${req.ip ?? "unknown"}:${email}`;
+      const ip = req.ip ?? "unknown";
       try {
-        await loginLimiter.consume(limiterKey);
+        await loginIpLimiter.consume(ip);
+        await loginLimiter.consume(`${ip}:${email}`);
       } catch {
         throw new AppError(
           429,

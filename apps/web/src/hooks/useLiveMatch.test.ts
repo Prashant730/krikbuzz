@@ -246,4 +246,13 @@ describe("useLiveMatch hook", () => {
     expect(useAuthStore.getState().token).toBeNull();
     expect(useAuthStore.getState().user).toBeNull();
   });
+
+  it("detects gap relative to cycleStartSeq when buffer starts empty", () => {
+    const res = mergeBalls(
+      { cycle: 2, lastSeq: 240, balls: [] },
+      [ball(245, 2)]
+    );
+    expect(res.gapFromSeq).toBe(240);
+    expect(res.next.balls.map((b) => b.seq)).toEqual([245]);
+  });
 });

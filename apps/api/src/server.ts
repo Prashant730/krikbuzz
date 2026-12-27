@@ -46,6 +46,10 @@ export interface FullServerDeps {
   summaryService?: SummaryService;
   bus?: RealtimeBus;
   loginLimiter?: RateLimiterAbstract;
+  loginIpLimiter?: RateLimiterAbstract;
+  signupLimiter?: RateLimiterAbstract;
+  matchesLimiter?: RateLimiterAbstract;
+  pushLimiter?: RateLimiterAbstract;
   chatLimiter?: RateLimiterAbstract;
   askLimiter?: RateLimiterAbstract;
   onWicketBall?: (ball: BallMessage) => Promise<unknown> | void;
@@ -95,6 +99,7 @@ export async function createFullServer(
     store: deps.simulatorStore,
     intervalMs: deps.simulatorIntervalMs ?? 2500,
     onBallCommitted: async (event) => {
+      deps.matchesRepo.invalidateCache?.();
       // Broadcast saved ball immediately (never blocked by AI)
       await bus.publish(event.matchId, event.ball);
 
@@ -195,10 +200,17 @@ export async function createFullServer(
       repo: deps.authRepo,
       jwtSecret: deps.jwtSecret,
       jwtExpiresIn: deps.jwtExpiresIn,
-      loginLimiter: deps.loginLimiter
+      loginLimiter: deps.loginLimiter,
+      loginIpLimiter: deps.loginIpLimiter,
+      signupLimiter: deps.signupLimiter
     })
   );
-  apiRouter.use(createMatchesRouter({ repo: deps.matchesRepo }));
+  apiRouter.use(
+    createMatchesRouter({
+      repo: deps.matchesRepo,
+      rateLimiter: deps.matchesLimiter
+    })
+  );
   apiRouter.use(
     createPredictionsRouter({
       getSecret,
@@ -236,12 +248,19 @@ export async function createFullServer(
   apiRouter.use(
     createSimulateRouter({
       getSecret,
-      getSimulator: (id) => (id === matchId ? simulator : undefined)
+      getSimulator: (id) => (id === matchId ? simulator : undefined),
+      resolveUserRole: deps.authRepo.findRoleById
+        ? (userId) => deps.authRepo.findRoleById!(userId)
+        : undefined
     })
   );
 
   if (deps.push) {
-    apiRouter.use(createPushRouter(deps.push.service, deps.push.publicKey));
+    apiRouter.use(
+      createPushRouter(deps.push.service, deps.push.publicKey, {
+        rateLimiter: deps.pushLimiter
+      })
+    );
   }
 
   const app = createApp({ apiRouter, webDistDir: deps.webDistDir });
@@ -253,6 +272,10 @@ export async function createFullServer(
   });
 
   const unsubscribe = bus.subscribe((targetMatchId, msg) => {
+    if (!deps.simulatorEnabled && targetMatchId === matchId && msg.type === "ball") {
+      simulator.applyExternalBall(msg);
+      deps.matchesRepo.invalidateCache?.();
+    }
     hub.broadcast(targetMatchId, msg);
   });
 

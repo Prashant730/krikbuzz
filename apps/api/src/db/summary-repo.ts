@@ -38,8 +38,9 @@ export function createPrismaSummaryRepo(
     async findByContent(matchId, innings, highlights) {
       const target = JSON.stringify(highlights);
       const rows = await db.summary.findMany({
-        where: { matchId, innings },
-        orderBy: { createdAt: "desc" }
+        where: { matchId, innings, source: "ai" },
+        orderBy: { createdAt: "desc" },
+        take: 100
       });
       for (const row of rows) {
         if (JSON.stringify(row.highlights) === target) {

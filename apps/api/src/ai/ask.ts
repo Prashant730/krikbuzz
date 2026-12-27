@@ -50,6 +50,8 @@ const PREDICTION_OR_OPINION_RE =
 
 const ALL_PLAYERS: readonly string[] = [...TEAM_A.players, ...TEAM_B.players];
 
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 function findMentionedPlayer(question: string): string | null {
   const lower = question.toLowerCase();
   for (const full of ALL_PLAYERS) {
@@ -65,11 +67,20 @@ function findMentionedPlayer(question: string): string | null {
     }
   }
   for (const [token, matches] of tokenHits.entries()) {
-    if (matches.length === 1 && new RegExp(`\\b${token}\\b`, "i").test(lower)) {
+    if (
+      matches.length === 1 &&
+      new RegExp(`\\b${escapeRegex(token)}\\b`, "i").test(lower)
+    ) {
       return matches[0]!;
     }
   }
   return null;
+}
+
+function formatNameList(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
 }
 
 export function classifyByKeywords(
@@ -80,6 +91,8 @@ export function classifyByKeywords(
   if (PROMPT_INJECTION_RE.test(q) || PREDICTION_OR_OPINION_RE.test(q)) {
     return { intent: "unsupported", player: null };
   }
+
+  const player = findMentionedPlayer(q);
 
   if (/\b(required|rrr|req\.?\s*rate|need\s+per\s+over)\b/.test(q)) {
     return { intent: "required_rate", player: null };
@@ -111,13 +124,12 @@ export function classifyByKeywords(
     return { intent: "extras", player: null };
   }
   if (/\b(sixes|sixs|6s|maximums?)\b/.test(q)) {
-    return { intent: "sixes", player: null };
+    return player ? { intent: "batter", player } : { intent: "sixes", player: null };
   }
   if (/\b(fours|4s|boundaries)\b/.test(q)) {
-    return { intent: "fours", player: null };
+    return player ? { intent: "batter", player } : { intent: "fours", player: null };
   }
 
-  const player = findMentionedPlayer(q);
   if (player) {
     if (/\b(bowl|bowling|wickets?|economy|conceded|overs?)\b/.test(q)) {
       return { intent: "bowler", player };
@@ -125,13 +137,16 @@ export function classifyByKeywords(
     return { intent: "batter", player };
   }
 
+  if (/\b(who\s+is\s+batting|at\s+the\s+crease|on\s+strike)\b/.test(q)) {
+    return { intent: "batter", player: null };
+  }
   if (/\b(batter|batsman|batting)\b/.test(q)) {
     return { intent: "batter", player: null };
   }
-  if (/\b(bowler|bowling)\b/.test(q)) {
+  if (/\b(who\s+is\s+bowling|bowler|bowling)\b/.test(q)) {
     return { intent: "bowler", player: null };
   }
-  if (/\b(score|runs?|wickets?|overs?)\b/.test(q)) {
+  if (/\b(score|runs?|wickets?|overs?|balls?\s+left|balls?\s+remaining)\b/.test(q)) {
     return { intent: "score", player: null };
   }
 
@@ -237,7 +252,7 @@ export function computeAskAnswer(
         return { intent: "top_scorer", answer: "No batting data yet." };
       }
       const maxRuns = Math.max(...batters.map((b) => b.runs));
-      if (maxRuns === 0 && state.legalBalls === 0) {
+      if (maxRuns === 0) {
         return { intent: "top_scorer", answer: "No runs scored yet." };
       }
       const leaders = batters
@@ -246,7 +261,7 @@ export function computeAskAnswer(
       if (leaders.length > 1) {
         return {
           intent: "top_scorer",
-          answer: `Top scorer is tied between ${leaders.map((l) => l.name).join(" and ")} with ${maxRuns} run${maxRuns === 1 ? "" : "s"} each.`
+          answer: `Top scorer is tied between ${formatNameList(leaders.map((l) => l.name))} with ${maxRuns} run${maxRuns === 1 ? "" : "s"} each.`
         };
       }
       const top = leaders[0]!;
@@ -274,7 +289,7 @@ export function computeAskAnswer(
       if (leaders.length > 1) {
         return {
           intent: "top_wicket_taker",
-          answer: `Top wicket taker is tied between ${leaders.map((l) => l.name).join(" and ")} with ${maxWickets} wicket${maxWickets === 1 ? "" : "s"} each.`
+          answer: `Top wicket taker is tied between ${formatNameList(leaders.map((l) => l.name))} with ${maxWickets} wicket${maxWickets === 1 ? "" : "s"} each.`
         };
       }
       const top = leaders[0]!;
@@ -381,7 +396,7 @@ export function computeAskAnswer(
       }
       return {
         intent: "last_wicket",
-        answer: `Last wicket: ${lw.playerOut} (${lw.kind.replace("_", " ")}) off ${lw.bowler} at ${lw.runs}/${lw.wickets} (${lw.over}.${lw.ball}).`
+        answer: `Last wicket: ${lw.playerOut} (${lw.kind.replace("_", " ")}) off ${lw.bowler} at ${lw.runs}/${lw.wickets} (${lw.over - 1}.${lw.ball}).`
       };
     }
 

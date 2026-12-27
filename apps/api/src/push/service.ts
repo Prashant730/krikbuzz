@@ -85,18 +85,32 @@ export class WicketPushService {
 
     let sent = 0;
     let removed = 0;
+    const entries = Array.from(this.subscriptions.entries());
+    const BATCH_CONCURRENCY = 16;
 
-    for (const [endpoint, sub] of Array.from(this.subscriptions.entries())) {
-      try {
-        await this.sender.sendNotification(sub, payload);
-        sent += 1;
-      } catch (err) {
-        if (isExpiredPushError(err)) {
-          this.subscriptions.delete(endpoint);
-          if (this.repo) {
-            await this.repo.delete(endpoint);
+    for (let i = 0; i < entries.length; i += BATCH_CONCURRENCY) {
+      const batch = entries.slice(i, i + BATCH_CONCURRENCY);
+      const results = await Promise.allSettled(
+        batch.map(async ([endpoint, sub]) => {
+          try {
+            await this.sender.sendNotification(sub, payload);
+            return "sent" as const;
+          } catch (err) {
+            if (isExpiredPushError(err)) {
+              this.subscriptions.delete(endpoint);
+              if (this.repo) {
+                await this.repo.delete(endpoint);
+              }
+              return "removed" as const;
+            }
+            return "failed" as const;
           }
-          removed += 1;
+        })
+      );
+      for (const r of results) {
+        if (r.status === "fulfilled") {
+          if (r.value === "sent") sent += 1;
+          else if (r.value === "removed") removed += 1;
         }
       }
     }

@@ -81,6 +81,7 @@ export class MatchSimulator {
   private timer: ReturnType<typeof setInterval> | null = null;
   private pausedUntil = 0;
   private started = false;
+  private syncInFlight: Promise<MatchState> | null = null;
 
   constructor(options: SimulatorOptions) {
     this.matchId = options.matchId;
@@ -147,6 +148,61 @@ export class MatchSimulator {
 
   runInQueue<T>(fn: () => Promise<T>): Promise<T> {
     return this.queue.add(fn);
+  }
+
+  private triggerReplicaSync(): void {
+    if (this.syncInFlight) return;
+    this.syncInFlight = this.init().finally(() => {
+      this.syncInFlight = null;
+    });
+    void this.syncInFlight.catch(() => {});
+  }
+
+  /**
+   * Advances local in-memory state on non-leader replicas (SIMULATOR_ENABLED=false)
+   * when Redis pub/sub delivers a committed ball. Falls back to DB reload on gaps.
+   */
+  applyExternalBall(ball: BallMessage): void {
+    const current = this.state;
+    if (!current) {
+      this.triggerReplicaSync();
+      return;
+    }
+    if (ball.cycle < current.cycle) return;
+    if (ball.cycle === current.cycle && ball.seq <= current.lastSeq) return;
+    if (ball.seq > current.lastSeq + 1) {
+      this.triggerReplicaSync();
+      return;
+    }
+
+    try {
+      let base = current;
+      let cycleStartSeq = this.cycleStartSeq;
+      let nextDeliveryIndex = this.deliveryIndex + 1;
+      if (ball.cycle > current.cycle) {
+        if (ball.innings !== 1 || ball.over !== 1) {
+          this.triggerReplicaSync();
+          return;
+        }
+        cycleStartSeq = ball.seq - 1;
+        base = createInitialMatchState({
+          teamA: current.teamA,
+          teamB: current.teamB,
+          cycle: ball.cycle,
+          oversPerInnings: current.oversPerInnings,
+          lastSeq: cycleStartSeq
+        });
+        nextDeliveryIndex = 1;
+      } else if (base.status === "innings_break" && ball.innings === 2) {
+        base = startSecondInnings(base);
+        nextDeliveryIndex = 1;
+      }
+      this.state = applyBall(base, ball);
+      this.cycleStartSeq = cycleStartSeq;
+      this.deliveryIndex = nextDeliveryIndex;
+    } catch {
+      this.triggerReplicaSync();
+    }
   }
 
   tick(forcedOutcome?: SimulateOutcome): Promise<BallMessage | null> {

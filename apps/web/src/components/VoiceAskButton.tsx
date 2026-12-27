@@ -58,7 +58,11 @@ export function VoiceAskButton({
     };
     recognition.onerror = () => setListening(false);
     recognition.onend = () => setListening(false);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+    }
   };
 
   return (

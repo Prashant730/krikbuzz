@@ -38,6 +38,11 @@ export function mapScore(match: MatchSummary): Score {
     wickets: score.wickets,
     overs: score.overs,
     runRate: score.runRate,
+    status: score.status,
+    ...(score.result ? { result: score.result } : {}),
+    ...(score.status === "innings_break" && score.target !== null
+      ? { nextTarget: score.target }
+      : {}),
     ...(isChasing && score.target !== null ? { target: score.target } : {}),
     ...(isChasing && score.requiredRunRate !== null
       ? { requiredRate: score.requiredRunRate }

@@ -26,7 +26,7 @@ function collectFieldErrors(
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { setSession } = useAuth();
+  const { setSession, authNotice, clearSession } = useAuth();
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -58,21 +58,31 @@ export function LoginPage() {
   };
 
   return (
-    <AuthForm
-      mode="login"
-      busy={busy}
-      error={serverError ?? undefined}
-      fieldErrors={fieldErrors}
-      footer={
-        <p className="kb-muted" style={{ margin: 0, textAlign: "center" }}>
-          New here?{" "}
-          <Link to="/signup" className="kb-link">
-            Create account
-          </Link>
-        </p>
-      }
-      onSubmit={(v) => void handleSubmit(v)}
-    />
+    <div className="kb-col kb-narrow">
+      {authNotice && (
+        <div className="kb-alert kb-row" role="alert" style={{ justifyContent: "space-between" }}>
+          <span>{authNotice}</span>
+          <button type="button" className="kb-btn" onClick={() => clearSession()}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      <AuthForm
+        mode="login"
+        busy={busy}
+        error={serverError ?? undefined}
+        fieldErrors={fieldErrors}
+        footer={
+          <p className="kb-muted" style={{ margin: 0, textAlign: "center" }}>
+            New here?{" "}
+            <Link to="/signup" className="kb-link">
+              Create account
+            </Link>
+          </p>
+        }
+        onSubmit={(v) => void handleSubmit(v)}
+      />
+    </div>
   );
 }
 

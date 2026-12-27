@@ -7,6 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveMatch } from "@/hooks/useLiveMatch";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import {
+  useLiveLeaderboardSubscription,
+  useOptionalLiveMatchContext
+} from "@/lib/live-match-context";
+import {
   useOnlineStatus,
   type ConnectionState
 } from "@/lib/use-online-status";
@@ -22,20 +26,91 @@ export function LeadersPage({
   connectionStatus,
   enableSocket = true
 }: LeadersPageProps) {
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const wsUpdatedRef = useRef(false);
+  const ctx = useOptionalLiveMatchContext();
+  if (ctx && enableSocket) {
+    return (
+      <SharedLeadersPage
+        connectionStatus={connectionStatus}
+        liveStatus={ctx.live.connectionStatus}
+      />
+    );
+  }
+  return (
+    <StandaloneLeadersPage
+      connectionStatus={connectionStatus}
+      enableSocket={enableSocket}
+    />
+  );
+}
 
+function SharedLeadersPage({
+  connectionStatus,
+  liveStatus
+}: {
+  connectionStatus?: ConnectionState;
+  liveStatus: ConnectionState;
+}) {
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const wsUpdatedRef = useRef(false);
   const handleLeaderboard = useCallback((next: LeaderboardEntry[]) => {
     wsUpdatedRef.current = true;
     setEntries(next);
   }, []);
+  useLiveLeaderboardSubscription(handleLeaderboard, true);
+  return (
+    <LeadersView
+      connectionStatus={connectionStatus}
+      liveStatus={liveStatus}
+      entries={entries}
+      setEntries={setEntries}
+      wsUpdatedRef={wsUpdatedRef}
+    />
+  );
+}
 
+function StandaloneLeadersPage({
+  connectionStatus,
+  enableSocket
+}: {
+  connectionStatus?: ConnectionState;
+  enableSocket: boolean;
+}) {
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const wsUpdatedRef = useRef(false);
+  const handleLeaderboard = useCallback((next: LeaderboardEntry[]) => {
+    wsUpdatedRef.current = true;
+    setEntries(next);
+  }, []);
   const { connectionStatus: liveStatus } = useLiveMatch({
     enableSocket,
     onLeaderboard: handleLeaderboard
   });
+  return (
+    <LeadersView
+      connectionStatus={connectionStatus}
+      liveStatus={liveStatus}
+      entries={entries}
+      setEntries={setEntries}
+      wsUpdatedRef={wsUpdatedRef}
+    />
+  );
+}
+
+function LeadersView({
+  connectionStatus,
+  liveStatus,
+  entries,
+  setEntries,
+  wsUpdatedRef
+}: {
+  connectionStatus?: ConnectionState;
+  liveStatus: ConnectionState;
+  entries: LeaderboardEntry[];
+  setEntries: React.Dispatch<React.SetStateAction<LeaderboardEntry[]>>;
+  wsUpdatedRef: React.MutableRefObject<boolean>;
+}) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const status = useOnlineStatus(
     connectionStatus ?? (liveStatus === "reconnecting" ? "reconnecting" : undefined)
@@ -97,6 +172,7 @@ export function LeadersPage({
       {!loading && !error && (
         <Leaders
           rows={entries.map((entry) => ({
+            rank: entry.rank,
             name: entry.name,
             points: entry.points
           }))}

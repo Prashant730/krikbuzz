@@ -51,9 +51,29 @@ const LEET_MAP: Record<string, string> = {
   "7": "t"
 };
 
+const HOMOGLYPH_MAP: Record<string, string> = {
+  "\u0430": "a", // Cyrillic a
+  "\u0435": "e", // Cyrillic e
+  "\u043E": "o", // Cyrillic o
+  "\u0440": "p", // Cyrillic p
+  "\u0441": "c", // Cyrillic c
+  "\u0443": "y", // Cyrillic y
+  "\u0445": "x", // Cyrillic x
+  "\u0456": "i", // Cyrillic i
+  "\u0455": "s", // Cyrillic s
+  "\u03B1": "a", // Greek alpha
+  "\u03B5": "e", // Greek epsilon
+  "\u03BF": "o", // Greek omicron
+  "\u03C1": "p", // Greek rho
+  "\u03B9": "i"  // Greek iota
+};
+
 export function normalizeModerationText(input: string): string {
-  const lowered = input
+  const folded = input
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
+    .replace(/[\u0430\u0435\u043E\u0440\u0441\u0443\u0445\u0456\u0455\u03B1\u03B5\u03BF\u03C1\u03B9]/g, (ch) => HOMOGLYPH_MAP[ch] ?? ch)
     .replace(/!+(?=\s|$)/g, "")
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(/[@401!|3$57]/g, (ch) => LEET_MAP[ch] ?? ch)
@@ -61,7 +81,7 @@ export function normalizeModerationText(input: string): string {
     .replace(/\s+/g, " ")
     .trim();
   // Collapse 3+ repeated characters (e.g., "fuuuuuck" -> "fuck", "chuttttiya" -> "chutiya")
-  return lowered.replace(/([a-z])\1{2,}/g, "$1");
+  return folded.replace(/([a-z])\1{2,}/g, "$1");
 }
 
 function collapseDoubleLetters(input: string): string {
@@ -81,22 +101,26 @@ export function checkLocalModeration(rawText: string): {
     return { blocked: true, reason: "obscenity_normalized" };
   }
 
-  // Match whole words; join only runs of single letters ("c h u t i y a"),
+  // Match whole words; join only runs of single letters ("c h u t i y a", "m c"),
   // never neighbouring words, so "over and in" is not read as abuse.
   const tokens = normalized.split(" ").filter(Boolean);
-  const spaced = (normalized.match(/\b[a-z](?: [a-z]\b){2,}/g) ?? []).map((run) =>
+  const spacedAll = (normalized.match(/\b[a-z](?: [a-z]\b)+/g) ?? []).map((run) =>
     run.replace(/ /g, "")
   );
-  if (spaced.some((word) => obscenityMatcher.hasMatch(word))) {
+  const spacedLong = spacedAll.filter((word) => word.length >= 3);
+  if (spacedLong.some((word) => obscenityMatcher.hasMatch(word))) {
     return { blocked: true, reason: "obscenity_spaced" };
   }
 
-  for (const word of [...tokens, ...spaced]) {
+  for (const word of [...tokens, ...spacedAll]) {
     for (const term of HINGLISH_BLOCKLIST) {
       const hit = TOKEN_ONLY_TERMS.has(term)
         ? word === term
-        : word.startsWith(term) ||
-          collapseDoubleLetters(word) === collapseDoubleLetters(term);
+        : term.length >= 6
+          ? word.startsWith(term) ||
+            collapseDoubleLetters(word) === collapseDoubleLetters(term)
+          : word === term ||
+            collapseDoubleLetters(word) === collapseDoubleLetters(term);
       if (hit) return { blocked: true, reason: `hinglish:${term}` };
     }
   }

@@ -48,6 +48,7 @@ function barHeight(b: BallMessage): number {
 
 function barColor(b: BallMessage): string {
   if (b.wicket) return "var(--wicket-bar)";
+  if (b.extraType) return "var(--amber)";
   if (b.runsBat === 6) return "#5B45D6";
   if (b.runsBat === 4) return "#C4370F";
   if (totalRuns(b) === 0) return "var(--dot-bar)";
@@ -64,9 +65,23 @@ function shot(seq: number) {
   return { length, line, x, dx: Math.cos(angle), dy: Math.sin(angle) };
 }
 
-function readSeen(): number {
+function readSeen(cycle: number): number {
   try {
-    return Number(localStorage.getItem(SEEN_KEY)) || 0;
+    const raw = localStorage.getItem(SEEN_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed === "number") return parsed;
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "cycle" in parsed &&
+      "seq" in parsed &&
+      parsed.cycle === cycle &&
+      typeof parsed.seq === "number"
+    ) {
+      return parsed.seq;
+    }
+    return 0;
   } catch {
     return 0;
   }
@@ -79,19 +94,26 @@ function CatchUp({
   balls: BallMessage[];
   onShow: (after: number) => void;
 }) {
-  const [seen, setSeen] = useState(readSeen);
-  const [end] = useState(() => balls.at(-1)?.seq ?? 0);
-  const last = balls.at(-1)?.seq ?? 0;
+  const latest = balls.at(-1);
+  const currentCycle = latest?.cycle ?? 1;
+  const last = latest?.seq ?? 0;
+  const [seen, setSeen] = useState(() => readSeen(currentCycle));
+  const [end] = useState(() => last);
 
   useEffect(() => {
     try {
-      localStorage.setItem(SEEN_KEY, String(last));
+      localStorage.setItem(
+        SEEN_KEY,
+        JSON.stringify({ cycle: currentCycle, seq: last })
+      );
     } catch {
       /* storage blocked */
     }
-  }, [last]);
+  }, [currentCycle, last]);
 
-  const missed = seen ? balls.filter((b) => b.seq > seen && b.seq <= end) : [];
+  const missed = seen
+    ? balls.filter((b) => b.cycle === currentCycle && b.seq > seen && b.seq <= end)
+    : [];
   if (!missed.length) return null;
 
   const runsMissed = missed.reduce((sum, b) => sum + totalRuns(b), 0);
@@ -108,7 +130,9 @@ function CatchUp({
   return (
     <section className="kb-catch" aria-label="Catch up">
       <div>
-        <div className="kb-catch-title">You missed {missed.length} balls</div>
+        <div className="kb-catch-title">
+          You missed {missed.length} ball{missed.length === 1 ? "" : "s"}
+        </div>
         <div>{parts.join(", ")}.</div>
       </div>
       <div className="kb-row">
@@ -262,10 +286,10 @@ function PitchMap({
   const [lengthName, y] = s.length;
   const prevShot = previousBall ? shot(previousBall.seq) : null;
   const prevY = prevShot ? prevShot.length[1] : 0;
-  const shotEndX = Math.max(12, Math.min(228, 112 + s.dx * 98));
-  const shotEndY = Math.max(18, Math.min(92, 70 - Math.abs(s.dy) * 32));
-  const shotLabelX = shotEndX < 120 ? Math.max(8, shotEndX - 4) : Math.min(232, shotEndX + 4);
-  const shotLabelAnchor = shotEndX < 120 ? "start" : "end";
+  const shotEndX = Math.max(18, Math.min(182, 112 + s.dx * 82));
+  const shotEndY = Math.max(38, Math.min(78, 70 - Math.abs(s.dy) * 28));
+  const shotLabelX = shotEndX > 130 ? shotEndX - 8 : shotEndX + 8;
+  const shotLabelAnchor = shotEndX > 130 ? "end" : "start";
   const runsText = ball.wicket
     ? "Wicket"
     : `${totalRuns(ball)} run${totalRuns(ball) === 1 ? "" : "s"}`;
@@ -533,6 +557,7 @@ export function PitchsideLive({
   thisOver,
   crease,
   scorecard,
+  previousInnings,
   side
 }: {
   score: Score;
@@ -541,6 +566,7 @@ export function PitchsideLive({
   thisOver: Ball[];
   crease?: CreaseStats | null;
   scorecard?: ScorecardViewData | null;
+  previousInnings?: ScorecardViewData | null;
   side?: ReactNode;
 }) {
   const [filter, setFilter] = useState<keyof typeof FILTERS>("All");
@@ -565,10 +591,7 @@ export function PitchsideLive({
           type="button"
           className="kb-btn filter"
           aria-pressed={filter === f}
-          onClick={() => {
-            setFilter(f);
-            setAfter(0);
-          }}
+          onClick={() => setFilter(f)}
         >
           {f}
         </button>
@@ -634,7 +657,10 @@ export function PitchsideLive({
             </section>
           )}
           {view === "scorecard" && scorecard ? (
-            <ScorecardCard scorecard={scorecard} />
+            <div className="kb-col kb-m-order-3">
+              <ScorecardCard scorecard={scorecard} />
+              {previousInnings && <ScorecardCard scorecard={previousInnings} />}
+            </div>
           ) : (
             <>
               <Heartbeat balls={inningsBalls} />

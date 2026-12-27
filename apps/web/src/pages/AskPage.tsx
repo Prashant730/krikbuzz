@@ -186,7 +186,7 @@ export function AskPage({ connectionStatus }: AskPageProps) {
               </div>
             </section>
           )}
-          {history.length === 0 && (
+          {user && history.length === 0 && (
             <Notice text="No questions asked yet. Try a quick prompt above." />
           )}
         </>

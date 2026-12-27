@@ -154,4 +154,59 @@ describe("LivePage and BallFeed", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("1st innings · 20 ov")).toBeInTheDocument();
   });
+
+  it("shows innings break target and completed match result", async () => {
+    server.use(
+      http.get("/api/matches", () =>
+        HttpResponse.json({
+          matches: [
+            {
+              ...MOCK_MATCH,
+              status: "innings_break",
+              score: {
+                ...MOCK_MATCH.score,
+                innings: 1,
+                legalBalls: 120,
+                overs: "20.0",
+                target: 168,
+                requiredRunRate: null,
+                status: "innings_break",
+                result: null
+              }
+            }
+          ]
+        })
+      ),
+      http.get("/api/matches/:id/balls", () => HttpResponse.json({ balls: [] }))
+    );
+
+    const { unmount } = render(withVirtuoso(<LivePage enableSocket={false} />));
+    expect(
+      await screen.findByText("Innings break · Target 168")
+    ).toBeInTheDocument();
+    unmount();
+
+    server.use(
+      http.get("/api/matches", () =>
+        HttpResponse.json({
+          matches: [
+            {
+              ...MOCK_MATCH,
+              status: "completed",
+              score: {
+                ...MOCK_MATCH.score,
+                runs: 168,
+                status: "completed",
+                result: "Bengaluru Bolts won by 7 wickets"
+              }
+            }
+          ]
+        })
+      )
+    );
+    render(withVirtuoso(<LivePage enableSocket={false} />));
+    expect(
+      await screen.findByText("Bengaluru Bolts won by 7 wickets")
+    ).toBeInTheDocument();
+  });
 });

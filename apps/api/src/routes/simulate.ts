@@ -1,6 +1,7 @@
 import {
   SimulateRequestSchema,
-  type SimulateRequest
+  type SimulateRequest,
+  type UserRole
 } from "@krikbuzz/shared";
 import { Router } from "express";
 import { AppError } from "../lib/errors.js";
@@ -11,13 +12,14 @@ import type { MatchSimulator } from "../simulator/service.js";
 export function createSimulateRouter(options: {
   getSecret: () => string;
   getSimulator: (matchId: string) => MatchSimulator | undefined;
+  resolveUserRole?: (userId: string) => Promise<UserRole | null>;
 }): Router {
   const router = Router();
 
   router.post(
     "/matches/:id/simulate",
     requireAuth(options.getSecret),
-    requireRole("ADMIN"),
+    requireRole("ADMIN", options.resolveUserRole),
     validateBody(SimulateRequestSchema),
     async (req, res) => {
       const matchId = String(req.params.id);

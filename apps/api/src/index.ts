@@ -30,12 +30,19 @@ import {
 import { createFullServer } from "./server.js";
 
 function resolveJwtSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (secret && secret.length >= 16) return secret;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("JWT_SECRET must be set (min 16 chars) in production");
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret && secret.length >= 32) return secret;
+  if (
+    process.env.NODE_ENV === "development" ||
+    process.env.NODE_ENV === "test"
+  ) {
+    return secret && secret.length >= 16
+      ? secret
+      : "dev-only-jwt-secret-change-in-env-32";
   }
-  return "dev-only-jwt-secret-change-in-env";
+  throw new Error(
+    "JWT_SECRET must be set (min 32 chars) outside development/test"
+  );
 }
 
 async function main() {
@@ -110,6 +117,30 @@ async function main() {
     loginLimiter: createSharedRateLimiter({
       redisClient,
       keyPrefix: "rl:login",
+      points: 10,
+      duration: 15 * 60
+    }),
+    loginIpLimiter: createSharedRateLimiter({
+      redisClient,
+      keyPrefix: "rl:login-ip",
+      points: 30,
+      duration: 15 * 60
+    }),
+    signupLimiter: createSharedRateLimiter({
+      redisClient,
+      keyPrefix: "rl:signup",
+      points: 10,
+      duration: 60 * 60
+    }),
+    matchesLimiter: createSharedRateLimiter({
+      redisClient,
+      keyPrefix: "rl:matches",
+      points: 300,
+      duration: 60
+    }),
+    pushLimiter: createSharedRateLimiter({
+      redisClient,
+      keyPrefix: "rl:push",
       points: 10,
       duration: 15 * 60
     }),

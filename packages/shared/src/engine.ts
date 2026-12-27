@@ -272,6 +272,11 @@ export function applyBall(state: MatchState, ball: BallMessage): MatchState {
       `Ball innings ${ball.innings} does not match state innings ${current.innings}`
     );
   }
+  if (ball.over !== current.over) {
+    throw new Error(
+      `Ball over ${ball.over} does not match state over ${current.over}`
+    );
+  }
 
   const existingBowler = current.bowlers[ball.bowler] ?? makeBowler(ball.bowler);
   if (existingBowler.legalBalls >= 24) {

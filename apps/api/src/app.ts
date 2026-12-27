@@ -15,12 +15,22 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   app.disable("x-powered-by");
 
+  if (process.env.TRUST_PROXY !== undefined) {
+    const raw = process.env.TRUST_PROXY.trim().toLowerCase();
+    app.set(
+      "trust proxy",
+      raw === "true" ? true : raw === "false" ? false : Number(raw) || false
+    );
+  } else if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
+
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
           connectSrc: ["'self'", "ws:", "wss:"],
           imgSrc: ["'self'", "data:"],

@@ -2,6 +2,10 @@ import { Moon, Sun } from "lucide-react";
 import { Link, Navigate, Outlet, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 import { useAuth } from "@/lib/auth-context";
+import {
+  LiveMatchProvider,
+  useOptionalLiveMatchContext
+} from "@/lib/live-match-context";
 import { useTheme } from "@/lib/theme";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { AskPage } from "@/pages/AskPage";
@@ -12,10 +16,23 @@ import { LivePage } from "@/pages/LivePage";
 import { PredictPage } from "@/pages/PredictPage";
 import { Shell } from "@/ui/KrikbuzzUI";
 
-function AppShell() {
+function AppShellInner() {
   const { user, clearSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const status = useOnlineStatus();
+  const ctx = useOptionalLiveMatchContext();
+  const status = useOnlineStatus(
+    ctx?.live.connectionStatus === "reconnecting"
+      ? "reconnecting"
+      : undefined
+  );
+  const statusLabel =
+    status === "offline"
+      ? "Offline"
+      : status === "reconnecting"
+        ? "Reconnecting"
+        : ctx?.live.error
+          ? "Error"
+          : "Live";
 
   const actions = (
     <>
@@ -53,13 +70,21 @@ function AppShell() {
     <>
       <Shell
         actions={actions}
-        statusLabel={status === "offline" ? "Offline" : "Live"}
-        statusOffline={status === "offline"}
+        statusLabel={statusLabel}
+        statusOffline={status !== "online" || Boolean(ctx?.live.error)}
       >
         <Outlet />
       </Shell>
       <Toaster theme={theme} position="top-center" richColors />
     </>
+  );
+}
+
+function AppShell() {
+  return (
+    <LiveMatchProvider>
+      <AppShellInner />
+    </LiveMatchProvider>
   );
 }
 

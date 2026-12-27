@@ -12,6 +12,10 @@ import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { mergeChatMessages } from "@/lib/chat-dedup";
 import {
+  useLiveChatSubscription,
+  useOptionalLiveMatchContext
+} from "@/lib/live-match-context";
+import {
   useOnlineStatus,
   type ConnectionState
 } from "@/lib/use-online-status";
@@ -27,21 +31,86 @@ export function ChatPage({
   connectionStatus,
   enableSocket = true
 }: ChatPageProps) {
-  const { user, token, authNotice } = useAuth();
-  const [matchId, setMatchId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [sendError, setSendError] = useState<string | null>(null);
+  const ctx = useOptionalLiveMatchContext();
+  if (ctx && enableSocket) {
+    return (
+      <SharedChatPage
+        connectionStatus={connectionStatus}
+        liveStatus={ctx.live.connectionStatus}
+      />
+    );
+  }
+  return (
+    <StandaloneChatPage
+      connectionStatus={connectionStatus}
+      enableSocket={enableSocket}
+    />
+  );
+}
 
+function SharedChatPage({
+  connectionStatus,
+  liveStatus
+}: {
+  connectionStatus?: ConnectionState;
+  liveStatus: ConnectionState;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const handleIncomingChat = useCallback((msg: ChatMessage) => {
     setMessages((prev) => mergeChatMessages(prev, [msg]));
   }, []);
+  useLiveChatSubscription(handleIncomingChat, true);
+  return (
+    <ChatView
+      connectionStatus={connectionStatus}
+      liveStatus={liveStatus}
+      messages={messages}
+      setMessages={setMessages}
+    />
+  );
+}
 
+function StandaloneChatPage({
+  connectionStatus,
+  enableSocket
+}: {
+  connectionStatus?: ConnectionState;
+  enableSocket: boolean;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const handleIncomingChat = useCallback((msg: ChatMessage) => {
+    setMessages((prev) => mergeChatMessages(prev, [msg]));
+  }, []);
   const { connectionStatus: liveStatus } = useLiveMatch({
     enableSocket,
     onChat: handleIncomingChat
   });
+  return (
+    <ChatView
+      connectionStatus={connectionStatus}
+      liveStatus={liveStatus}
+      messages={messages}
+      setMessages={setMessages}
+    />
+  );
+}
+
+function ChatView({
+  connectionStatus,
+  liveStatus,
+  messages,
+  setMessages
+}: {
+  connectionStatus?: ConnectionState;
+  liveStatus: ConnectionState;
+  messages: ChatMessage[];
+  setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+}) {
+  const { user, token, authNotice } = useAuth();
+  const [matchId, setMatchId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const status = useOnlineStatus(
     connectionStatus ?? (liveStatus === "reconnecting" ? "reconnecting" : undefined)

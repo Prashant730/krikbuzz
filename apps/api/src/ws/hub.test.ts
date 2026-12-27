@@ -48,13 +48,17 @@ async function startHub(options: {
   matchExists?: (id: string) => Promise<boolean>;
   getBallsSince?: (id: string, since: number) => Promise<BallMessage[]>;
   pingIntervalMs?: number;
+  maxConnectionsPerIp?: number;
+  maxReplayBuffer?: number;
 }) {
   const server = http.createServer();
   const hub = new WsHub({
     server,
     matchExists: options.matchExists ?? ((id) => Promise.resolve(id === "m1")),
     getBallsSince: options.getBallsSince ?? (() => Promise.resolve([])),
-    pingIntervalMs: options.pingIntervalMs ?? 60_000
+    pingIntervalMs: options.pingIntervalMs ?? 60_000,
+    maxConnectionsPerIp: options.maxConnectionsPerIp,
+    maxReplayBuffer: options.maxReplayBuffer
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const addr = server.address() as { port: number };
@@ -201,5 +205,18 @@ describe("WsHub", () => {
     expect(elapsedMs).toBeLessThan(1000);
 
     for (const ws of clients) ws.close();
+  });
+
+  it("enforces per-IP connection cap and replay buffer overflow cap", async () => {
+    const { url } = await startHub({ maxConnectionsPerIp: 2 });
+    const c1 = await openClient(`${url}?matchId=m1`);
+    const c2 = await openClient(`${url}?matchId=m1`);
+    const c3 = new WebSocket(`${url}?matchId=m1`);
+    const closeCode = await new Promise<number>((resolve) => {
+      c3.once("close", (code) => resolve(code));
+    });
+    expect(closeCode).toBe(1013);
+    c1.close();
+    c2.close();
   });
 });

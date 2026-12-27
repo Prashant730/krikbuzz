@@ -203,4 +203,24 @@ describe("SummaryService", () => {
     expect(phraser).toHaveBeenCalledTimes(1);
     expect(mem.getSaveCalls()).toBe(2);
   });
+
+  it("does not reuse a stale template summary when AI recovers in a later cycle", async () => {
+    const mem = makeMemorySummaryRepo();
+    const downService = new SummaryService({
+      repo: mem.repo,
+      aiPhraser: () => Promise.reject(new Error("temporarily down"))
+    });
+    const inn1 = makeAllOutInnings1();
+    const s1 = await downService.generateOnce("m1", inn1, 1);
+    expect(s1.source).toBe("template");
+
+    const phraser = vi.fn(() => Promise.resolve("Fresh AI summary after recovery."));
+    const recoveredService = new SummaryService({
+      repo: mem.repo,
+      aiPhraser: phraser
+    });
+    const s2 = await recoveredService.generateOnce("m1", { ...inn1, cycle: 2 }, 1);
+    expect(phraser).toHaveBeenCalledTimes(1);
+    expect(s2.source).toBe("ai");
+  });
 });

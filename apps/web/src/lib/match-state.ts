@@ -57,8 +57,8 @@ export function mergeBalls(
     if (bySeq.has(ball.seq)) {
       continue;
     }
-    // Check gap relative to previous highest seq seen before adding this batch
-    if (!reset && current.balls.length > 0 && ball.seq > highestCurrentSeq + 1) {
+    // Check gap relative to previous highest seq seen (including cycleStartSeq when buffer is empty)
+    if (!reset && highestCurrentSeq > 0 && ball.seq > highestCurrentSeq + 1) {
       if (minIncomingGapBase === null || highestCurrentSeq < minIncomingGapBase) {
         minIncomingGapBase = highestCurrentSeq;
       }
@@ -72,12 +72,16 @@ export function mergeBalls(
   // Verify whether gap was already closed by other items in the same incoming batch
   let gapFromSeq: number | null = null;
   if (minIncomingGapBase !== null) {
-    for (let i = 1; i < balls.length; i += 1) {
-      const prev = balls[i - 1]!;
-      const curr = balls[i]!;
-      if (curr.seq > prev.seq + 1) {
-        gapFromSeq = prev.seq;
-        break;
+    if (balls.length > 0 && balls[0]!.seq > minIncomingGapBase + 1) {
+      gapFromSeq = minIncomingGapBase;
+    } else {
+      for (let i = 1; i < balls.length; i += 1) {
+        const prev = balls[i - 1]!;
+        const curr = balls[i]!;
+        if (curr.seq > prev.seq + 1) {
+          gapFromSeq = prev.seq;
+          break;
+        }
       }
     }
   }

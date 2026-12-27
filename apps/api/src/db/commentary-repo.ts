@@ -29,11 +29,15 @@ export function createPrismaCommentaryRepo(
     async save(matchId, commentary: CommentaryMessage, ballHash: string) {
       await db.commentary.upsert({
         where: { matchId_seq: { matchId, seq: commentary.seq } },
-        update: {
-          text: commentary.text,
-          source: commentary.source,
-          ballHash
-        },
+        // Never allow a slower template fallback write to overwrite an AI commentary line
+        update:
+          commentary.source === "ai"
+            ? {
+                text: commentary.text,
+                source: commentary.source,
+                ballHash
+              }
+            : {},
         create: {
           matchId,
           seq: commentary.seq,

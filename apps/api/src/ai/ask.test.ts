@@ -141,8 +141,9 @@ describe("AskService", () => {
       ["How many sixes?", "sixes", /1 six/i],
       ["How many extras?", "extras", /Extras total 1/i],
       ["What happened in the last over?", "last_over", /over 1.*11 runs, 1 wicket/i],
-      ["Last wicket?", "last_wicket", /Arjun Nair \(bowled\)/i],
-      ["Current partnership?", "partnership", /7 runs off 4 balls/i]
+      ["Last wicket?", "last_wicket", /Arjun Nair \(bowled\).*\(0\.2\)/i],
+      ["Current partnership?", "partnership", /7 runs off 4 balls/i],
+      ["How many fours did Arjun Nair hit?", "batter", /Arjun Nair:.*1 four/i]
     ];
 
     for (const [q, expectedIntent, pattern] of cases) {
@@ -237,6 +238,14 @@ describe("AskService", () => {
       secret
     );
 
+    expect(
+      (
+        await request(app)
+          .post("/api/matches/demo/ask")
+          .set("Authorization", `Bearer ${token}`)
+          .send({ question: "" })
+      ).status
+    ).toBe(400);
     expect(
       (
         await request(app)

@@ -80,9 +80,10 @@ export function validateCommentaryLine(
   const words = line.split(/\s+/).filter(Boolean);
   if (words.length === 0 || words.length > MAX_COMMENTARY_WORDS) return false;
 
-  // Reject any number token not present in this ball's data
+  // Reject any number token not present in this ball's data (allow 0-indexed display over too)
   const allowedNumbers = new Set<string>([
     String(ball.over),
+    String(Math.max(0, ball.over - 1)),
     String(ball.ball),
     String(ball.runsBat),
     String(ball.extraRuns),
@@ -117,13 +118,14 @@ export function validateCommentaryLine(
   }
 
   const lower = line.toLowerCase();
+  const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const known of knownNames) {
     const lk = known.toLowerCase();
     if (allowedNames.has(lk)) continue;
     if (lower.includes(lk)) return false;
     for (const part of lk.split(/\s+/)) {
       if (part.length >= 4 && !allowedTokens.has(part)) {
-        const re = new RegExp(`\\b${part}\\b`, "i");
+        const re = new RegExp(`\\b${escapeRegex(part)}\\b`, "i");
         if (re.test(lower)) return false;
       }
     }
@@ -160,7 +162,7 @@ export function createGroqCommentaryProvider(options: {
   return async (balls, signal) => {
     const compact = balls.map((b, i) => ({
       i,
-      over: `${b.over}.${b.ball}`,
+      over: `${b.over - 1}.${b.ball}`,
       striker: b.striker,
       bowler: b.bowler,
       runsBat: b.runsBat,
@@ -209,7 +211,7 @@ export function createGeminiCommentaryProvider(options: {
   return async (balls, signal) => {
     const compact = balls.map((b, i) => ({
       i,
-      over: `${b.over}.${b.ball}`,
+      over: `${b.over - 1}.${b.ball}`,
       striker: b.striker,
       bowler: b.bowler,
       runsBat: b.runsBat,

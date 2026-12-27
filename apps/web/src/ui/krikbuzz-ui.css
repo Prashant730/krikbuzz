@@ -371,8 +371,10 @@ body {
 }
 
 .kb-score-over .kb-ball {
-  width: 36px;
+  min-width: 36px;
+  width: auto;
   height: 36px;
+  padding: 0 6px;
   font-size: 15px;
   background: #ffffff;
   color: #122019;
@@ -400,8 +402,10 @@ body {
 }
 
 .kb-score-over .kb-ball.todo {
+  min-width: 32px;
   width: 32px;
   height: 32px;
+  padding: 0;
   border-radius: 12px;
   background: none;
   border: 2px dashed var(--forest-dash);
@@ -518,11 +522,12 @@ body {
   display: flex;
   gap: 10px;
   margin-top: 8px;
+  overflow-x: auto;
 }
 
 .kb-beat-over {
   flex: 1;
-  min-width: 0;
+  min-width: 44px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -811,6 +816,26 @@ body {
   color: var(--muted);
 }
 
+.kb-virtuoso {
+  height: 460px;
+}
+
+.kb-chat-log {
+  height: 50dvh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0 18px;
+}
+
+.kb-chat-inner {
+  padding: 12px 0;
+}
+
+.kb-chat-inner .kb-msg:first-child {
+  margin-top: 0;
+}
+
 /* Tablet / Mobile stack matching mobile.html exact vertical sequence */
 @media (max-width: 900px) {
   .kb-three {
@@ -858,6 +883,10 @@ body {
 }
 
 @media (max-width: 760px) {
+  .kb-virtuoso {
+    height: 340px;
+  }
+
   .kb-top {
     padding: 10px 14px;
     gap: 8px;
@@ -943,7 +972,7 @@ body {
 .kb-bucket {
   min-height: 128px;
   border-radius: 20px;
-  border: 2px solid var(--line);
+  border: 2px solid var(--border);
   background: var(--card);
   color: var(--ink);
   font: inherit;
@@ -968,7 +997,7 @@ body {
 }
 
 .kb-bucket:disabled:not([aria-pressed="true"]) {
-  opacity: 0.5;
+  opacity: 0.72;
   cursor: not-allowed;
 }
 
@@ -1024,11 +1053,12 @@ body {
   min-width: 0;
 }
 
-.kb-board li:nth-child(-n + 3) {
+.kb-board li.is-top,
+.kb-board li.is-first {
   padding: 18px 16px;
 }
 
-.kb-board li:first-child {
+.kb-board li.is-first {
   background: #ffc83d;
   color: #122019;
 }

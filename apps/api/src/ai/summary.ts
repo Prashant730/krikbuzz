@@ -58,9 +58,10 @@ export function extractInningsHighlights(
     (a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded || a.name.localeCompare(b.name)
   );
   const bestBowler = bowlers[0];
-  const bestBowlLine = bestBowler
-    ? `Best bowling: ${bestBowler.name} ${bestBowler.wickets}/${bestBowler.runsConceded} (${formatOvers(bestBowler.legalBalls)} ov)`
-    : "Best bowling: No bowling data";
+  const bestBowlLine =
+    bestBowler && bestBowler.wickets > 0
+      ? `Best bowling: ${bestBowler.name} ${bestBowler.wickets}/${bestBowler.runsConceded} (${formatOvers(bestBowler.legalBalls)} ov)`
+      : "Best bowling: No wickets taken";
 
   const overs = [...snap.overRecords].sort(
     (a, b) => b.runs - a.runs || a.over - b.over
@@ -168,7 +169,7 @@ export class SummaryService {
       ? await this.repo.findByContent(matchId, innings, highlights)
       : null;
 
-    if (cachedByContent) {
+    if (cachedByContent && cachedByContent.source === "ai") {
       text = cachedByContent.text;
       source = cachedByContent.source;
     } else if (this.aiPhraser) {
@@ -179,7 +180,7 @@ export class SummaryService {
           await this.aiPhraser(highlights, headline, controller.signal)
         ).trim();
         const words = candidate.split(/\s+/).filter(Boolean);
-        if (candidate && words.length <= 60) {
+        if (candidate && words.length <= 50) {
           text = candidate;
           source = "ai";
         }

@@ -23,5 +23,12 @@ describe("mergeChatMessages", () => {
       "c1",
       "c2"
     ]);
+
+    const tieB = { ...m1, id: "c-b", createdAt: m1.createdAt };
+    const tieA = { ...m1, id: "c-a", createdAt: m1.createdAt };
+    expect(mergeChatMessages([tieB], [tieA]).map((m) => m.id)).toEqual([
+      "c-a",
+      "c-b"
+    ]);
   });
 });

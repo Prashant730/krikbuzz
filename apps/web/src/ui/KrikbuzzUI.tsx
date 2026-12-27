@@ -20,7 +20,7 @@ export type Ball = {
 export type CreaseStats = {
   striker: { name: string; runs: number; balls: number };
   nonStriker: { name: string; runs: number; balls: number };
-  bowler: { name: string; wickets: number; runs: number; overs: string };
+  bowler?: { name: string; wickets: number; runs: number; overs: string };
 };
 
 export type Score = {
@@ -30,6 +30,9 @@ export type Score = {
   wickets: number;
   overs: string;
   runRate: number;
+  status?: "live" | "innings_break" | "completed";
+  result?: string;
+  nextTarget?: number;
   target?: number;
   requiredRate?: number;
   ballsLeft?: number;
@@ -106,7 +109,7 @@ export function Shell({
           krik<b>buzz</b>
         </Link>
         <span className={`kb-live-dot${statusOffline ? " offline" : ""}`}>
-          ● {statusLabel}
+          <span aria-hidden="true">●</span> {statusLabel}
         </span>
         <span className="kb-spacer" />
         <div className="kb-header-actions">{actions}</div>
@@ -180,7 +183,14 @@ export function Scoreboard({
         </div>
 
         <div className="kb-score-chase">
-          {need !== null && s.target !== undefined ? (
+          {s.status === "completed" && s.result ? (
+            <div className="kb-score-need">{s.result}</div>
+          ) : s.status === "innings_break" ? (
+            <div className="kb-score-need">
+              Innings break
+              {s.nextTarget !== undefined ? ` · Target ${s.nextTarget}` : ""}
+            </div>
+          ) : need !== null && s.target !== undefined ? (
             <>
               <div className="kb-score-need">
                 {need} needed
@@ -219,6 +229,8 @@ export function Scoreboard({
           <div className="kb-score-meta">
             {s.target !== undefined ? (
               <span>Target {s.target}</span>
+            ) : s.nextTarget !== undefined ? (
+              <span>1st innings complete</span>
             ) : (
               s.totalBalls !== undefined && <span>1st innings · {s.totalBalls / 6} ov</span>
             )}
@@ -243,12 +255,14 @@ export function Scoreboard({
                 {crease.nonStriker.runs} ({crease.nonStriker.balls})
               </span>
             </div>
-            <div className="kb-soft">
-              <span>{crease.bowler.name}</span>
-              <span>
-                {crease.bowler.wickets}/{crease.bowler.runs} ({crease.bowler.overs})
-              </span>
-            </div>
+            {crease.bowler && (
+              <div className="kb-soft">
+                <span>{crease.bowler.name}</span>
+                <span>
+                  {crease.bowler.wickets}/{crease.bowler.runs} ({crease.bowler.overs})
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -297,23 +311,25 @@ export function BallFeed({
         {latest?.commentary ?? ""}
       </p>
       {balls.length ? (
-        <Virtuoso
-          style={{ height: 460 }}
-          data={balls}
-          computeItemKey={(_, b) => b.seq}
-          itemContent={(_, b) => (
-            <article className="kb-item">
-              <BallDot b={b} />
-              <div style={{ flex: 1 }}>
-                <strong>
-                  {b.bowler} to {b.striker}
-                </strong>
-                <div className="kb-muted">{b.commentary}</div>
-              </div>
-              <span className="kb-muted">{overLabel(b)}</span>
-            </article>
-          )}
-        />
+        <div className="kb-virtuoso">
+          <Virtuoso
+            style={{ height: "100%" }}
+            data={balls}
+            computeItemKey={(_, b) => b.seq}
+            itemContent={(_, b) => (
+              <article className="kb-item">
+                <BallDot b={b} />
+                <div style={{ flex: 1 }}>
+                  <strong>
+                    {b.bowler} to {b.striker}
+                  </strong>
+                  <div className="kb-muted">{b.commentary}</div>
+                </div>
+                <span className="kb-muted">{overLabel(b)}</span>
+              </article>
+            )}
+          />
+        </div>
       ) : (
         <p className="kb-muted" style={{ margin: "12px 0 0" }}>
           {emptyText}
@@ -343,6 +359,7 @@ export function Predict({
   picked,
   locked,
   message,
+  messageTone = "info",
   disabled,
   onPick
 }: {
@@ -350,6 +367,7 @@ export function Predict({
   picked?: string;
   locked?: boolean;
   message?: string;
+  messageTone?: "info" | "highlight";
   disabled?: boolean;
   onPick: (bucket: string) => void;
 }) {
@@ -376,7 +394,11 @@ export function Predict({
         ))}
       </div>
       {message && (
-        <p role="status" className="kb-answer" style={{ margin: 0 }}>
+        <p
+          role="status"
+          className={messageTone === "highlight" ? "kb-answer" : "kb-muted"}
+          style={{ margin: 0 }}
+        >
           {message}
         </p>
       )}
@@ -455,17 +477,11 @@ export function Chat({
         Cheer with other fans. Up to 5 messages every 10 seconds.
       </Hero>
       <div
-        className="kb-card"
+        className="kb-card kb-chat-log"
         role="log"
         aria-label="Chat messages"
-        style={{
-          height: "50dvh",
-          overflow: "auto",
-          display: "flex",
-          flexDirection: "column-reverse"
-        }}
       >
-        <div>
+        <div className="kb-chat-inner">
           {messages.length ? (
             messages.map((m) => (
               <div key={m.id} className="kb-msg">
@@ -570,7 +586,7 @@ export function Ask({
 export function Leaders({
   rows
 }: {
-  rows: { name: string; points: number }[];
+  rows: { rank?: number; name: string; points: number }[];
 }) {
   if (!rows.length) {
     return (
@@ -588,15 +604,21 @@ export function Leaders({
         10 points for the right bucket, 3 for the next one.
       </Hero>
       <ol className="kb-board">
-        {rows.map((r, i) => (
-          <li key={`${r.name}-${i}`}>
-            <span className="kb-avatar" aria-hidden>
-              {i + 1}
-            </span>
-            <strong>{r.name}</strong>
-            <span>{r.points} points</span>
-          </li>
-        ))}
+        {rows.map((r, i) => {
+          const rank = r.rank ?? i + 1;
+          return (
+            <li
+              key={`${r.name}-${i}`}
+              className={rank === 1 ? "is-first" : rank <= 3 ? "is-top" : undefined}
+            >
+              <span className="kb-avatar" aria-hidden>
+                {rank}
+              </span>
+              <strong>{r.name}</strong>
+              <span>{r.points} points</span>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
@@ -662,7 +684,12 @@ export function AuthForm({
               aria-describedby={msg ? errId : undefined}
             />
             {msg && (
-              <span id={errId} className="kb-muted" style={{ color: "var(--red)" }}>
+              <span
+                id={errId}
+                role="alert"
+                className="kb-muted"
+                style={{ color: "var(--red)" }}
+              >
                 {msg}
               </span>
             )}
