@@ -89,7 +89,14 @@ Log in at `/login` or `POST /api/auth/login` to receive a JWT with `role: "ADMIN
 
 ## Live Deployment
 
-This repository includes [`Dockerfile`](Dockerfile) and [`railway.json`](railway.json) (`sleepApplication: false`, health check `/api/health`). Live deployment requires your host credentials and environment variables (`DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `VAPID_*`). Once deployed, verify on the live URL:
+This repository includes [`Dockerfile`](Dockerfile), [`railway.json`](railway.json) (`sleepApplication: false`), [`render.yaml`](render.yaml), and [`apps/web/vercel.json`](apps/web/vercel.json).
+
+- **Option A — Railway / Render (single-origin, simplest):** Deploy the `Dockerfile` with `DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, optional `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, and `VAPID_*`.
+- **Option B — Vercel (web) + Render (API):**
+  - **Render:** Create a Docker Web Service from this repo using `render.yaml`, set the env vars above, and set `ALLOWED_ORIGINS=https://your-app.vercel.app`.
+  - **Vercel:** Set Root Directory to `apps/web`, Install Command `pnpm install --frozen-lockfile`, Build Command `cd ../.. && pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build`, Output Directory `dist`, and env vars `VITE_API_BASE_URL=https://your-api.onrender.com` and `VITE_WS_BASE_URL=wss://your-api.onrender.com`.
+
+Once deployed, verify on the live URL:
 
 ```bash
 # Unmocked Playwright user flow (signup, live WS, predict, chat, ask + axe)

@@ -9,11 +9,47 @@ import { errorHandler } from "./middleware/error-handler.js";
 export interface CreateAppOptions {
   apiRouter?: Router;
   webDistDir?: string;
+  allowedOrigins?: readonly string[];
+}
+
+function parseAllowedOrigins(): string[] {
+  return (process.env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   app.disable("x-powered-by");
+
+  const allowedOrigins = new Set(
+    (options.allowedOrigins ?? parseAllowedOrigins()).map((o) =>
+      o.replace(/\/+$/, "")
+    )
+  );
+  if (allowedOrigins.size > 0) {
+    app.use((req, res, next) => {
+      const origin = req.headers.origin;
+      if (origin && allowedOrigins.has(origin.replace(/\/+$/, ""))) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Vary", "Origin");
+        res.setHeader(
+          "Access-Control-Allow-Methods",
+          "GET,POST,OPTIONS"
+        );
+        res.setHeader(
+          "Access-Control-Allow-Headers",
+          "Content-Type,Authorization"
+        );
+        if (req.method === "OPTIONS") {
+          res.status(204).end();
+          return;
+        }
+      }
+      next();
+    });
+  }
 
   if (process.env.TRUST_PROXY !== undefined) {
     const raw = process.env.TRUST_PROXY.trim().toLowerCase();
@@ -27,6 +63,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.use(
     helmet({
+      crossOriginResourcePolicy:
+        allowedOrigins.size > 0
+          ? { policy: "cross-origin" }
+          : { policy: "same-origin" },
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],

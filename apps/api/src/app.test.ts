@@ -62,4 +62,31 @@ describe("Express API base", () => {
     expect(text).not.toContain("Sensitive");
     expect(text).not.toContain("stack");
   });
+
+  it("allows configured CORS origins with preflight 204 and blocks unlisted origins", async () => {
+    const app = createApp({
+      allowedOrigins: ["https://krikbuzz.vercel.app"]
+    });
+
+    const preflight = await request(app)
+      .options("/api/health")
+      .set("Origin", "https://krikbuzz.vercel.app");
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers["access-control-allow-origin"]).toBe(
+      "https://krikbuzz.vercel.app"
+    );
+
+    const allowed = await request(app)
+      .get("/api/health")
+      .set("Origin", "https://krikbuzz.vercel.app");
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers["access-control-allow-origin"]).toBe(
+      "https://krikbuzz.vercel.app"
+    );
+
+    const blocked = await request(app)
+      .get("/api/health")
+      .set("Origin", "https://evil.example");
+    expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
+  });
 });
