@@ -1,10 +1,9 @@
 import {
   applyBall,
   createInitialMatchState,
+  getMatchTeams,
   replayBalls,
   startSecondInnings,
-  TEAM_A,
-  TEAM_B,
   type BallMessage,
   type MatchState,
   type MatchStatus,
@@ -108,9 +107,10 @@ export class MatchSimulator {
     this.seed = match.seed;
     this.cycleStartSeq = match.cycleStartSeq;
 
+    const { teamA, teamB } = getMatchTeams(this.matchId);
     const base = createInitialMatchState({
-      teamA: TEAM_A,
-      teamB: TEAM_B,
+      teamA,
+      teamB,
       cycle: match.cycle,
       oversPerInnings: match.oversPerInnings,
       lastSeq: match.cycleStartSeq

@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
-import { Radio, Target, MessageSquare, Sparkles, Trophy } from "lucide-react";
+import { Radio, Shield, Target, MessageSquare, Sparkles, Trophy } from "lucide-react";
 import { Virtuoso } from "react-virtuoso";
 import "./krikbuzz-ui.css";
 
@@ -88,17 +88,22 @@ const tabs = [
   ["/leaders", "Leaders", Trophy]
 ] as const;
 
+const adminTab = ["/admin", "Admin", Shield] as const;
+
 export function Shell({
   children,
   actions,
   statusLabel = "Live",
-  statusOffline = false
+  statusOffline = false,
+  showAdminTab = false
 }: {
   children: ReactNode;
   actions?: ReactNode;
   statusLabel?: string;
   statusOffline?: boolean;
+  showAdminTab?: boolean;
 }) {
+  const navTabs = showAdminTab ? [...tabs, adminTab] : tabs;
   return (
     <div className="kb">
       <a href="#main-content" className="skip-link">
@@ -115,8 +120,11 @@ export function Shell({
         <div className="kb-header-actions">{actions}</div>
       </header>
       <main id="main-content" className="kb-main">
-        <nav className="kb-nav" aria-label="Main">
-          {tabs.map(([to, name, Icon]) => (
+        <nav
+          className={`kb-nav${showAdminTab ? " kb-nav--6" : ""}`}
+          aria-label="Main"
+        >
+          {navTabs.map(([to, name, Icon]) => (
             <NavLink key={to} to={to} end>
               <Icon size={16} aria-hidden />
               {name}

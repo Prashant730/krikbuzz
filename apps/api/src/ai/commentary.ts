@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 import {
-  TEAM_A,
-  TEAM_B,
+  ALL_CATALOG_PLAYERS,
   type BallMessage,
   type CommentaryMessage
 } from "@krikbuzz/shared";
@@ -11,10 +10,7 @@ import { LRUCache } from "lru-cache";
 import CircuitBreaker from "opossum";
 import { logger } from "../lib/logger.js";
 
-const ALL_PLAYER_NAMES: readonly string[] = [
-  ...TEAM_A.players,
-  ...TEAM_B.players
-];
+const ALL_PLAYER_NAMES: readonly string[] = ALL_CATALOG_PLAYERS;
 
 export const BATCH_SIZE = 12;
 export const MAX_COMMENTARY_WORDS = 15;
@@ -36,34 +32,84 @@ export function hashBallData(ball: BallMessage): string {
   return createHash("sha256").update(payload).digest("hex").slice(0, 24);
 }
 
+function pickVariant(seq: number, options: readonly string[]): string {
+  return options[Math.abs(seq) % options.length]!;
+}
+
 export function buildTemplateCommentary(ball: BallMessage): string {
   if (ball.wicket) {
     const kind = ball.wicket.kind.replace("_", " ");
     const fielder = ball.wicket.fielder ? ` by ${ball.wicket.fielder}` : "";
-    return `Wicket! ${ball.wicket.playerOut} out ${kind}${fielder} off ${ball.bowler}.`;
+    return pickVariant(ball.seq, [
+      `Wicket! ${ball.wicket.playerOut} goes, ${kind}${fielder} off ${ball.bowler}!`,
+      `Massive breakthrough! ${ball.bowler} removes ${ball.wicket.playerOut}, ${kind}${fielder}.`,
+      `Out! ${ball.wicket.playerOut} walks back, ${kind}${fielder} off ${ball.bowler}.`,
+      `Strike! ${ball.bowler} gets ${ball.wicket.playerOut}, out ${kind}${fielder}.`
+    ]);
   }
   if (ball.extraType === "wide") {
-    return `Wide ball from ${ball.bowler} to ${ball.striker}, ${ball.extraRuns} extra run.`;
+    return pickVariant(ball.seq, [
+      `Wide ball from ${ball.bowler} to ${ball.striker}, ${ball.extraRuns} extra run.`,
+      `Strays wide from ${ball.bowler}! ${ball.extraRuns} extra added against ${ball.striker}.`,
+      `Called wide, ${ball.bowler} must reload to ${ball.striker}. ${ball.extraRuns} extra.`
+    ]);
   }
   if (ball.extraType === "noball") {
-    return `No ball from ${ball.bowler}, ${ball.extraRuns} extra${ball.runsBat > 0 ? ` and ${ball.runsBat} off the bat` : ""}.`;
+    const bat = ball.runsBat > 0 ? ` and ${ball.runsBat} off the bat` : "";
+    return pickVariant(ball.seq, [
+      `No ball from ${ball.bowler}! Free hit next, ${ball.extraRuns} extra${bat}.`,
+      `Overstepped! ${ball.bowler} concedes ${ball.extraRuns} extra${bat} to ${ball.striker}.`,
+      `No ball called! ${ball.striker} earns a free hit, ${ball.extraRuns} extra${bat}.`
+    ]);
   }
   if (ball.extraType === "bye") {
-    return `${ball.extraRuns} bye taken off ${ball.bowler} to ${ball.striker}.`;
+    return pickVariant(ball.seq, [
+      `${ball.extraRuns} bye taken off ${ball.bowler} to ${ball.striker}.`,
+      `Sneaked through for ${ball.extraRuns} bye off ${ball.bowler}.`
+    ]);
   }
   if (ball.extraType === "legbye") {
-    return `${ball.extraRuns} leg bye taken off ${ball.bowler} to ${ball.striker}.`;
+    return pickVariant(ball.seq, [
+      `${ball.extraRuns} leg bye taken off ${ball.bowler} to ${ball.striker}.`,
+      `Deflected for ${ball.extraRuns} leg bye off ${ball.bowler}.`
+    ]);
   }
   if (ball.runsBat === 6) {
-    return `Six! ${ball.striker} clears the boundary off ${ball.bowler}.`;
+    return pickVariant(ball.seq, [
+      `SIX! ${ball.striker} launches ${ball.bowler} miles over the ropes!`,
+      `Huge maximum! ${ball.striker} sends ${ball.bowler} sailing for six!`,
+      `Gone all the way! Six brilliant runs for ${ball.striker} off ${ball.bowler}.`,
+      `Cracked clean! ${ball.striker} smokes ${ball.bowler} for a massive six!`
+    ]);
   }
   if (ball.runsBat === 4) {
-    return `Four! ${ball.striker} hits ${ball.bowler} to the fence.`;
+    return pickVariant(ball.seq, [
+      `FOUR! ${ball.striker} races it to the fence off ${ball.bowler}!`,
+      `Crisp boundary! ${ball.striker} takes four runs off ${ball.bowler}.`,
+      `Pierced cleanly! Four runs for ${ball.striker} against ${ball.bowler}.`,
+      `Sweetly timed by ${ball.striker}, four runs conceded by ${ball.bowler}!`
+    ]);
   }
   if (ball.runsBat === 0) {
-    return `Dot ball from ${ball.bowler} to ${ball.striker}.`;
+    return pickVariant(ball.seq, [
+      `Dot ball! Tight line from ${ball.bowler} to ${ball.striker}.`,
+      `No run there. ${ball.bowler} keeps ${ball.striker} quiet.`,
+      `Good discipline from ${ball.bowler}, dot ball to ${ball.striker}.`,
+      `Defended solidly by ${ball.striker}; dot ball from ${ball.bowler}.`
+    ]);
   }
-  return `${ball.striker} takes ${ball.runsBat} run${ball.runsBat === 1 ? "" : "s"} off ${ball.bowler}.`;
+  if (ball.runsBat === 1) {
+    return pickVariant(ball.seq, [
+      `Quick single! ${ball.striker} rotates strike off ${ball.bowler}.`,
+      `One run taken cleanly by ${ball.striker} off ${ball.bowler}.`,
+      `Busy batting from ${ball.striker}, takes a single off ${ball.bowler}.`
+    ]);
+  }
+  return pickVariant(ball.seq, [
+    `${ball.striker} hustles back for ${ball.runsBat} runs off ${ball.bowler}.`,
+    `Smart running! ${ball.runsBat} runs added by ${ball.striker} off ${ball.bowler}.`,
+    `${ball.striker} collects ${ball.runsBat} more runs against ${ball.bowler}.`
+  ]);
 }
 
 export function validateCommentaryLine(
@@ -181,7 +227,7 @@ export function createGroqCommentaryProvider(options: {
           {
             role: "system",
             content:
-              'Write one vivid cricket commentary line per delivery (max 15 words). Use ONLY facts, names, and numbers present in that delivery object. Return JSON: {"lines":["..."]}.'
+              'You are a lively TV cricket commentator. Write one punchy, natural broadcast line per delivery (max 15 words), varying verbs and rhythm (pressure on dots, excitement on fours/sixes/wickets, crisp on singles/extras). Use ONLY names, outcomes, and numbers present in that delivery object — never invent shot zones, speeds, crowd reactions, or unmentioned players. Return JSON: {"lines":["..."]}.'
           },
           { role: "user", content: JSON.stringify(compact) }
         ]
@@ -221,7 +267,7 @@ export function createGeminiCommentaryProvider(options: {
     }));
     const resp = await ai.models.generateContent({
       model: options.model,
-      contents: `Write one cricket commentary line per delivery (max 15 words), strictly from each delivery object only. Return JSON {"lines":["..."]}: ${JSON.stringify(compact)}`,
+      contents: `You are a lively TV cricket commentator. Write one punchy, natural broadcast line per delivery (max 15 words), varying phrasing. Use ONLY names, outcomes, and numbers present in each delivery object — never invent shot zones, speeds, crowd reactions, or unmentioned players. Return JSON {"lines":["..."]}: ${JSON.stringify(compact)}`,
       config: {
         responseMimeType: "application/json",
         abortSignal: signal

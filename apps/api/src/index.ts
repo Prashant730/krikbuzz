@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { DEMO_MATCH_ID } from "@krikbuzz/shared";
+import { DEMO_MATCH_ID, MATCH_CATALOG } from "@krikbuzz/shared";
 import { createGroqAskClassifier, AskService } from "./ai/ask.js";
 import {
   CommentaryService,
@@ -52,6 +52,14 @@ async function main() {
   const groqModel = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-20b";
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const matchIds = MATCH_CATALOG.map((m) => m.id);
+
+  const groqCommentaryProvider = groqKey
+    ? createGroqCommentaryProvider({ apiKey: groqKey, model: groqModel })
+    : undefined;
+  const geminiCommentaryProvider = geminiKey
+    ? createGeminiCommentaryProvider({ apiKey: geminiKey, model: geminiModel })
+    : undefined;
 
   const matchesRepo = createPrismaMatchesRepo(prisma);
   const commentaryRepo = createPrismaCommentaryRepo(prisma);
@@ -73,6 +81,7 @@ async function main() {
     jwtSecret,
     jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
     matchId: DEMO_MATCH_ID,
+    matchIds,
     simulatorEnabled: shouldRunSimulator(process.env),
     authRepo: createPrismaAuthRepo(prisma),
     matchesRepo,
@@ -87,20 +96,17 @@ async function main() {
         ? createGroqModerationClassifier({ apiKey: groqKey, model: groqModel })
         : undefined
     }),
-    commentaryService: new CommentaryService({
-      repo: commentaryRepo,
-      matchId: DEMO_MATCH_ID,
-      batchFlushMs: 10_000,
-      groqProvider: groqKey
-        ? createGroqCommentaryProvider({ apiKey: groqKey, model: groqModel })
-        : undefined,
-      geminiProvider: geminiKey
-        ? createGeminiCommentaryProvider({ apiKey: geminiKey, model: geminiModel })
-        : undefined,
-      onAsyncCommentary: (msg) => {
-        void bus.publish(DEMO_MATCH_ID, msg);
-      }
-    }),
+    createCommentaryService: (id) =>
+      new CommentaryService({
+        repo: commentaryRepo,
+        matchId: id,
+        batchFlushMs: 10_000,
+        groqProvider: groqCommentaryProvider,
+        geminiProvider: geminiCommentaryProvider,
+        onAsyncCommentary: (msg) => {
+          void bus.publish(id, msg);
+        }
+      }),
     askService: new AskService({
       llmClassifier: groqKey
         ? createGroqAskClassifier({ apiKey: groqKey, model: groqModel })
@@ -112,7 +118,7 @@ async function main() {
         ? createGroqSummaryPhraser({ apiKey: groqKey, model: groqModel })
         : undefined,
       onSummary: (s) => {
-        void bus.publish(DEMO_MATCH_ID, s);
+        void bus.publish(s.matchId, s);
       }
     }),
     loginLimiter: createSharedRateLimiter({
@@ -158,6 +164,47 @@ async function main() {
       duration: 60
     }),
     push: { service: pushService, publicKey: process.env.VAPID_PUBLIC_KEY },
+    getAdminOverview: async ({ wsClients, pushSubscriptions }) => {
+      const [users, balls, predictions, chatMessages, summaries, perMatch] =
+        await Promise.all([
+          prisma.user.count(),
+          prisma.ball.count(),
+          prisma.prediction.count(),
+          prisma.chatMessage.count(),
+          prisma.summary.count(),
+          Promise.all(
+            matchIds.map(async (id) => {
+              const [mBalls, mPreds, mChats, mSummaries] = await Promise.all([
+                prisma.ball.count({ where: { matchId: id } }),
+                prisma.prediction.count({ where: { matchId: id } }),
+                prisma.chatMessage.count({ where: { matchId: id } }),
+                prisma.summary.count({ where: { matchId: id } })
+              ]);
+              return {
+                matchId: id,
+                balls: mBalls,
+                predictions: mPreds,
+                chatMessages: mChats,
+                summaries: mSummaries
+              };
+            })
+          )
+        ]);
+      return {
+        matchId: DEMO_MATCH_ID,
+        simulatorEnabled: shouldRunSimulator(process.env),
+        redisConfigured: Boolean(process.env.REDIS_URL?.trim()),
+        ai: {
+          groqConfigured: Boolean(groqKey),
+          groqModel: groqKey ? groqModel : null,
+          geminiConfigured: Boolean(geminiKey),
+          geminiModel: geminiKey ? geminiModel : null
+        },
+        realtime: { wsClients, pushSubscriptions },
+        totals: { users, balls, predictions, chatMessages, summaries },
+        matches: perMatch
+      };
+    },
     onWicketBall: (ball) => pushService.notifyIfWicket(ball)
   });
 

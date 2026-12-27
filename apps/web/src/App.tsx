@@ -1,6 +1,7 @@
 import { Moon, Sun } from "lucide-react";
-import { Link, Navigate, Outlet, Route, Routes } from "react-router";
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { Toaster } from "sonner";
+import { MatchSwitcher } from "@/components/MatchSwitcher";
 import { useAuth } from "@/lib/auth-context";
 import {
   LiveMatchProvider,
@@ -9,6 +10,7 @@ import {
 import { useTheme } from "@/lib/theme";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { AskPage } from "@/pages/AskPage";
+import { AdminPage } from "@/pages/AdminPage";
 import { LoginPage, SignupPage } from "@/pages/AuthPages";
 import { ChatPage } from "@/pages/ChatPage";
 import { LeadersPage } from "@/pages/LeadersPage";
@@ -19,7 +21,10 @@ import { Shell } from "@/ui/KrikbuzzUI";
 function AppShellInner() {
   const { user, clearSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const location = useLocation();
   const ctx = useOptionalLiveMatchContext();
+  const isAuthPage =
+    location.pathname === "/login" || location.pathname === "/signup";
   const status = useOnlineStatus(
     ctx?.live.connectionStatus === "reconnecting"
       ? "reconnecting"
@@ -72,7 +77,9 @@ function AppShellInner() {
         actions={actions}
         statusLabel={statusLabel}
         statusOffline={status !== "online" || Boolean(ctx?.live.error)}
+        showAdminTab={user?.role === "ADMIN"}
       >
+        {!isAuthPage && <MatchSwitcher />}
         <Outlet />
       </Shell>
       <Toaster theme={theme} position="top-center" richColors />
@@ -98,6 +105,7 @@ export function AppRoutes() {
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/ask" element={<AskPage />} />
         <Route path="/leaders" element={<LeadersPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="*" element={<Navigate to="/live" replace />} />

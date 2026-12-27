@@ -32,6 +32,7 @@ export function LeadersPage({
       <SharedLeadersPage
         connectionStatus={connectionStatus}
         liveStatus={ctx.live.connectionStatus}
+        selectedMatchId={ctx.selectedMatchId}
       />
     );
   }
@@ -45,10 +46,12 @@ export function LeadersPage({
 
 function SharedLeadersPage({
   connectionStatus,
-  liveStatus
+  liveStatus,
+  selectedMatchId
 }: {
   connectionStatus?: ConnectionState;
   liveStatus: ConnectionState;
+  selectedMatchId: string;
 }) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const wsUpdatedRef = useRef(false);
@@ -61,6 +64,7 @@ function SharedLeadersPage({
     <LeadersView
       connectionStatus={connectionStatus}
       liveStatus={liveStatus}
+      selectedMatchId={selectedMatchId}
       entries={entries}
       setEntries={setEntries}
       wsUpdatedRef={wsUpdatedRef}
@@ -99,12 +103,14 @@ function StandaloneLeadersPage({
 function LeadersView({
   connectionStatus,
   liveStatus,
+  selectedMatchId,
   entries,
   setEntries,
   wsUpdatedRef
 }: {
   connectionStatus?: ConnectionState;
   liveStatus: ConnectionState;
+  selectedMatchId?: string;
   entries: LeaderboardEntry[];
   setEntries: React.Dispatch<React.SetStateAction<LeaderboardEntry[]>>;
   wsUpdatedRef: React.MutableRefObject<boolean>;
@@ -120,11 +126,15 @@ function LeadersView({
   const loadLeaderboard = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    setEntries([]);
     wsUpdatedRef.current = false;
     try {
       const rawMatches = await apiRequest<unknown>("/api/matches", { signal });
       const { matches } = MatchesResponseSchema.parse(rawMatches);
-      const current = matches[0];
+      const current =
+        (selectedMatchId
+          ? matches.find((m) => m.id === selectedMatchId)
+          : undefined) ?? matches[0];
       if (!current) {
         if (!wsUpdatedRef.current) setEntries([]);
         return;
@@ -143,7 +153,7 @@ function LeadersView({
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [selectedMatchId, setEntries, wsUpdatedRef]);
 
   useEffect(() => {
     const controller = new AbortController();

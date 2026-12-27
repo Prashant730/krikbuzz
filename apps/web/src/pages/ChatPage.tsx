@@ -37,6 +37,7 @@ export function ChatPage({
       <SharedChatPage
         connectionStatus={connectionStatus}
         liveStatus={ctx.live.connectionStatus}
+        selectedMatchId={ctx.selectedMatchId}
       />
     );
   }
@@ -50,20 +51,24 @@ export function ChatPage({
 
 function SharedChatPage({
   connectionStatus,
-  liveStatus
+  liveStatus,
+  selectedMatchId
 }: {
   connectionStatus?: ConnectionState;
   liveStatus: ConnectionState;
+  selectedMatchId: string;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const handleIncomingChat = useCallback((msg: ChatMessage) => {
+    if (msg.matchId !== selectedMatchId) return;
     setMessages((prev) => mergeChatMessages(prev, [msg]));
-  }, []);
+  }, [selectedMatchId]);
   useLiveChatSubscription(handleIncomingChat, true);
   return (
     <ChatView
       connectionStatus={connectionStatus}
       liveStatus={liveStatus}
+      selectedMatchId={selectedMatchId}
       messages={messages}
       setMessages={setMessages}
     />
@@ -98,11 +103,13 @@ function StandaloneChatPage({
 function ChatView({
   connectionStatus,
   liveStatus,
+  selectedMatchId,
   messages,
   setMessages
 }: {
   connectionStatus?: ConnectionState;
   liveStatus: ConnectionState;
+  selectedMatchId?: string;
   messages: ChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
 }) {
@@ -111,6 +118,7 @@ function ChatView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   const status = useOnlineStatus(
     connectionStatus ?? (liveStatus === "reconnecting" ? "reconnecting" : undefined)
@@ -120,10 +128,15 @@ function ChatView({
   const loadChat = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    setSendError(null);
+    setMessages([]);
     try {
       const rawMatches = await apiRequest<unknown>("/api/matches", { signal });
       const { matches } = MatchesResponseSchema.parse(rawMatches);
-      const current = matches[0];
+      const current =
+        (selectedMatchId
+          ? matches.find((m) => m.id === selectedMatchId)
+          : undefined) ?? matches[0];
       if (!current) {
         setMatchId(null);
         setMessages([]);
@@ -142,7 +155,7 @@ function ChatView({
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [selectedMatchId, setMessages]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -203,26 +216,49 @@ function ChatView({
       )}
 
       {!loading && !error && (
-        <Chat
-          messages={messages.map((m) => ({
-            id: m.id,
-            name: m.name,
-            text: m.text
-          }))}
-          error={sendError ?? undefined}
-          disabled={status === "offline" || !matchId}
-          actions={
-            !user ? (
-              <p className="kb-muted" style={{ margin: 0 }}>
-                <Link to="/login" className="kb-link">
-                  Sign in
-                </Link>{" "}
-                to join the live match chat.
-              </p>
-            ) : undefined
-          }
-          onSend={handleSend}
-        />
+        <>
+          <Chat
+            messages={messages.map((m) => ({
+              id: m.id,
+              name: m.name,
+              text: m.text
+            }))}
+            error={sendError ?? undefined}
+            disabled={status === "offline" || !matchId}
+            actions={
+              !user ? (
+                <p className="kb-muted" style={{ margin: 0 }}>
+                  <Link to="/login" className="kb-link">
+                    Sign in
+                  </Link>{" "}
+                  to join the live match chat.
+                </p>
+              ) : undefined
+            }
+            onSend={handleSend}
+          />
+          {matchId && (
+            <div className="kb-row">
+              <button
+                type="button"
+                className="kb-btn"
+                onClick={() => {
+                  const shareUrl = `${window.location.origin}/chat?match=${encodeURIComponent(matchId)}`;
+                  void (navigator.clipboard?.writeText(shareUrl) ?? Promise.reject(new Error("no clipboard")))
+                    .then(() => setShareNote("Invite link copied."))
+                    .catch(() => setShareNote(`Share: ${shareUrl}`));
+                }}
+              >
+                Copy invite link
+              </button>
+              {shareNote && (
+                <span role="status" className="kb-muted">
+                  {shareNote}
+                </span>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

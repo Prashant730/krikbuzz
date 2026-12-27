@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import { useAuth } from "@/lib/auth-context";
+import { useOptionalLiveMatchContext } from "@/lib/live-match-context";
 import {
   useOnlineStatus,
   type ConnectionState
@@ -47,6 +48,8 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
   const status = useOnlineStatus(connectionStatus);
   const connText = connectionMessage(status);
   const { user, token, authNotice } = useAuth();
+  const ctx = useOptionalLiveMatchContext();
+  const selectedMatchId = ctx?.selectedMatchId;
   const [match, setMatch] = useState<MatchSummary | null>(null);
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,8 +65,15 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
       try {
         const rawMatches = await apiRequest<unknown>("/api/matches", { signal });
         const { matches } = MatchesResponseSchema.parse(rawMatches);
-        const current = matches[0] ?? null;
+        const current =
+          (selectedMatchId
+            ? matches.find((m) => m.id === selectedMatchId)
+            : undefined) ??
+          matches[0] ??
+          null;
         setMatch(current);
+        setSubmitError(null);
+        setLockedTargetKey(null);
         if (current && token) {
           const rawPreds = await apiRequest<unknown>(
             `/api/matches/${encodeURIComponent(current.id)}/predictions/me`,
@@ -81,7 +91,7 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [token]
+    [selectedMatchId, token]
   );
 
   useEffect(() => {

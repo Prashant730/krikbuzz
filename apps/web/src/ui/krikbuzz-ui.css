@@ -951,6 +951,36 @@ body {
   }
 }
 
+@media (max-width: 420px) {
+  .kb-top {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .kb-brand {
+    font-size: 18px;
+  }
+
+  .kb-live-dot {
+    font-size: 13px;
+  }
+
+  .kb-header-actions {
+    gap: 4px;
+  }
+
+  .kb-top .kb-btn {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+
+  .kb-name {
+    display: inline;
+    max-width: 58px;
+    font-size: 12px;
+  }
+}
+
 /* Secondary pages (Predict, Chat, Ask, Leaders) */
 .kb-hero {
   background: #0f3d2e;
@@ -1061,4 +1091,195 @@ body {
 .kb-board li.is-first {
   background: #ffc83d;
   color: #122019;
+}
+
+/* Admin panel */
+.kb-admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.kb-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.kb-card-head h2 {
+  margin-bottom: 0;
+}
+
+.kb-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.kb-stat {
+  background: var(--mint);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kb-stat b {
+  font-family: var(--head);
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kb-stat span {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.kb-service-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.kb-service-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.kb-pill-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--chip);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.kb-pill-status.ok {
+  background: var(--mint);
+  border-color: var(--forest-mid);
+  color: var(--ink);
+}
+
+.kb-pill-status.warn {
+  background: var(--cream);
+  border-color: var(--amber);
+  color: var(--ink);
+}
+
+.kb-outcome-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.kb-outcome-group h3 {
+  font-size: 14px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kb-outcome-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.kb-outcome-grid .kb-btn {
+  border-radius: 14px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.kb-outcome-grid .kb-btn.is-wicket {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.kb-outcome-grid .kb-btn.is-extra {
+  border-color: var(--amber);
+}
+
+@media (max-width: 900px) {
+  .kb-admin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .kb-nav.kb-nav--6 {
+    gap: 2px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .kb-nav.kb-nav--6 a {
+    font-size: 11px;
+    padding: 4px 1px;
+  }
+}
+
+/* Match switcher pills */
+.kb-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.kb-switch-pill {
+  flex: none;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.kb-switch-pill:hover {
+  border-color: var(--ink);
+}
+
+.kb-switch-pill span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kb-switch-pill[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--forest-btn);
+}
+
+.kb-switch-pill[aria-pressed="true"] span {
+  color: var(--ink);
 }

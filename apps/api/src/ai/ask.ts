@@ -1,9 +1,8 @@
 import {
+  ALL_CATALOG_PLAYERS,
   calculateRequiredRunRate,
   calculateRunRate,
   formatOvers,
-  TEAM_A,
-  TEAM_B,
   type MatchState
 } from "@krikbuzz/shared";
 import Groq from "groq-sdk";
@@ -48,17 +47,20 @@ const PROMPT_INJECTION_RE =
 const PREDICTION_OR_OPINION_RE =
   /\b(who\s+will\s+win|going\s+to\s+win|predict|bet|odds|fantasy|should\s+i|why\s+did\s+he|who\s+is\s+better)\b/i;
 
-const ALL_PLAYERS: readonly string[] = [...TEAM_A.players, ...TEAM_B.players];
+const ALL_PLAYERS: readonly string[] = ALL_CATALOG_PLAYERS;
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function findMentionedPlayer(question: string): string | null {
+function findMentionedPlayer(
+  question: string,
+  players: readonly string[] = ALL_PLAYERS
+): string | null {
   const lower = question.toLowerCase();
-  for (const full of ALL_PLAYERS) {
+  for (const full of players) {
     if (lower.includes(full.toLowerCase())) return full;
   }
   const tokenHits = new Map<string, string[]>();
-  for (const full of ALL_PLAYERS) {
+  for (const full of players) {
     for (const part of full.toLowerCase().split(/\s+/)) {
       if (part.length < 3) continue;
       const list = tokenHits.get(part) ?? [];
@@ -84,7 +86,8 @@ function formatNameList(names: string[]): string {
 }
 
 export function classifyByKeywords(
-  question: string
+  question: string,
+  players: readonly string[] = ALL_PLAYERS
 ): AskClassification | null {
   const q = question.toLowerCase();
 
@@ -92,7 +95,7 @@ export function classifyByKeywords(
     return { intent: "unsupported", player: null };
   }
 
-  const player = findMentionedPlayer(q);
+  const player = findMentionedPlayer(q, players);
 
   if (/\b(required|rrr|req\.?\s*rate|need\s+per\s+over)\b/.test(q)) {
     return { intent: "required_rate", player: null };
@@ -432,7 +435,10 @@ export class AskService {
     state: MatchState | null,
     question: string
   ): Promise<{ answer: string; intent: AskIntent }> {
-    const keywordMatch = classifyByKeywords(question);
+    const players = state
+      ? [...state.teamA.players, ...state.teamB.players]
+      : ALL_PLAYERS;
+    const keywordMatch = classifyByKeywords(question, players);
     if (keywordMatch) {
       return computeAskAnswer(state, keywordMatch);
     }

@@ -1,9 +1,8 @@
 import {
   createInitialMatchState,
   formatOvers,
+  getMatchTeams,
   replayBalls,
-  TEAM_A,
-  TEAM_B,
   type BallMessage,
   type CommentaryMessage,
   type MatchSummary
@@ -45,9 +44,10 @@ function buildMatchDetails(
   }
   try {
     const sorted = [...balls].sort((a, b) => a.seq - b.seq);
+    const { teamA, teamB } = getMatchTeams(match.id);
     const base = createInitialMatchState({
-      teamA: TEAM_A,
-      teamB: TEAM_B,
+      teamA,
+      teamB,
       cycle: match.cycle,
       oversPerInnings: match.oversPerInnings,
       lastSeq: match.cycleStartSeq

@@ -1,10 +1,9 @@
 import {
   BallsResponseSchema,
   createInitialMatchState,
+  getMatchTeams,
   MatchesResponseSchema,
   replayBalls,
-  TEAM_A,
-  TEAM_B,
   toScoreSummary,
   WsMessageSchema,
   type BallMessage,
@@ -24,6 +23,7 @@ const POLL_INTERVAL_MS = 2000;
 const FAILURES_BEFORE_POLL = 2;
 
 export interface UseLiveMatchOptions {
+  matchId?: string;
   wsBaseUrl?: string;
   enableSocket?: boolean;
   onChat?: (msg: ChatMessage) => void;
@@ -33,6 +33,7 @@ export interface UseLiveMatchOptions {
 }
 
 export interface UseLiveMatchResult {
+  matches: MatchSummary[];
   match: MatchSummary | null;
   balls: BallMessage[];
   commentaryBySeq: Record<number, CommentaryMessage>;
@@ -47,6 +48,7 @@ export function useLiveMatch(
   options: UseLiveMatchOptions = {}
 ): UseLiveMatchResult {
   const {
+    matchId: requestedMatchId,
     wsBaseUrl,
     enableSocket = true,
     onChat,
@@ -55,6 +57,7 @@ export function useLiveMatch(
     externalCommentary
   } = options;
 
+  const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [match, setMatch] = useState<MatchSummary | null>(null);
   const [buffer, setBuffer] = useState<BallBufferState>({
     cycle: 1,
@@ -152,14 +155,22 @@ export function useLiveMatch(
     const init = async () => {
       setLoading(true);
       setError(null);
+      setCommentaryBySeq({});
+      setLatestSummary(null);
       try {
         const rawMatches = await apiRequest<unknown>("/api/matches", {
           signal: controller.signal
         });
-        const { matches } = MatchesResponseSchema.parse(rawMatches);
-        const current = matches[0] ?? null;
+        const { matches: fetchedMatches } = MatchesResponseSchema.parse(rawMatches);
+        const current =
+          (requestedMatchId
+            ? fetchedMatches.find((m) => m.id === requestedMatchId)
+            : undefined) ??
+          fetchedMatches[0] ??
+          null;
         if (controller.signal.aborted) return;
 
+        setMatches(fetchedMatches);
         setMatch(current);
         if (!current) {
           matchIdRef.current = null;
@@ -266,7 +277,7 @@ export function useLiveMatch(
       stopPolling();
       socket?.close();
     };
-  }, [applyIncomingBalls, attempt, enableSocket, wsBaseUrl]);
+  }, [applyIncomingBalls, attempt, enableSocket, requestedMatchId, wsBaseUrl]);
 
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
@@ -276,9 +287,10 @@ export function useLiveMatch(
     if (!match) return null;
     if (buffer.balls.length === 0) return match;
     try {
+      const { teamA, teamB } = getMatchTeams(match.id);
       const base = createInitialMatchState({
-        teamA: TEAM_A,
-        teamB: TEAM_B,
+        teamA,
+        teamB,
         cycle: buffer.cycle,
         oversPerInnings: match.oversPerInnings,
         lastSeq: match.cycleStartSeq
@@ -296,7 +308,13 @@ export function useLiveMatch(
     }
   }, [match, buffer]);
 
+  const mergedMatches = useMemo<MatchSummary[]>(() => {
+    if (!liveMatch) return matches;
+    return matches.map((m) => (m.id === liveMatch.id ? liveMatch : m));
+  }, [liveMatch, matches]);
+
   return {
+    matches: mergedMatches,
     match: liveMatch,
     balls: buffer.balls,
     commentaryBySeq: externalCommentary

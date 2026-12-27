@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { DEMO_MATCH_ID, DEMO_MATCH_NAME, TEAM_A, TEAM_B } from "@krikbuzz/shared";
+import { DEMO_MATCH_ID, MATCH_CATALOG } from "@krikbuzz/shared";
 import type { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "./client.js";
@@ -14,13 +14,12 @@ export interface SeedEnv {
 export async function seedDatabase(
   db: Pick<PrismaClient, "user" | "match">,
   env: SeedEnv
-): Promise<{ adminId: string; matchId: string }> {
+): Promise<{ adminId: string; matchId: string; matchIds: string[] }> {
   const adminEmail = env.ADMIN_EMAIL.trim().toLowerCase();
   if (!adminEmail || !env.ADMIN_PASSWORD) {
     throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD are required to seed");
   }
   const adminName = env.ADMIN_NAME?.trim() || "Match Admin";
-  const matchSeed = env.MATCH_SEED?.trim() || "krikbuzz-demo-2026";
   const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 10);
 
   const admin = await db.user.upsert({
@@ -34,24 +33,32 @@ export async function seedDatabase(
     }
   });
 
-  const match = await db.match.upsert({
-    where: { id: DEMO_MATCH_ID },
-    update: {},
-    create: {
-      id: DEMO_MATCH_ID,
-      name: DEMO_MATCH_NAME,
-      teamA: TEAM_A.name,
-      teamB: TEAM_B.name,
-      seed: matchSeed,
-      status: "live",
-      cycle: 1,
-      cycleStartSeq: 0,
-      lastSeq: 0,
-      oversPerInnings: 20
-    }
-  });
+  const matchIds: string[] = [];
+  for (const def of MATCH_CATALOG) {
+    const matchSeed =
+      def.id === DEMO_MATCH_ID
+        ? env.MATCH_SEED?.trim() || def.defaultSeed
+        : def.defaultSeed;
+    const match = await db.match.upsert({
+      where: { id: def.id },
+      update: {},
+      create: {
+        id: def.id,
+        name: def.name,
+        teamA: def.teamA.name,
+        teamB: def.teamB.name,
+        seed: matchSeed,
+        status: "live",
+        cycle: 1,
+        cycleStartSeq: 0,
+        lastSeq: 0,
+        oversPerInnings: def.oversPerInnings
+      }
+    });
+    matchIds.push(match.id);
+  }
 
-  return { adminId: admin.id, matchId: match.id };
+  return { adminId: admin.id, matchId: DEMO_MATCH_ID, matchIds };
 }
 
 const entryPath = process.argv[1]?.replace(/\\/g, "/") ?? "";

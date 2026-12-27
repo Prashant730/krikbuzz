@@ -329,6 +329,48 @@ export const SimulateRequestSchema = z.object({
 });
 export type SimulateRequest = z.infer<typeof SimulateRequestSchema>;
 
+export const SimulateResponseSchema = z.object({
+  ball: BallMessageSchema
+});
+export type SimulateResponse = z.infer<typeof SimulateResponseSchema>;
+
+// --- Admin Overview (read-only telemetry, no secrets) ---
+
+export const AdminOverviewSchema = z.object({
+  matchId: z.string().min(1),
+  simulatorEnabled: z.boolean(),
+  redisConfigured: z.boolean(),
+  ai: z.object({
+    groqConfigured: z.boolean(),
+    groqModel: z.string().nullable(),
+    geminiConfigured: z.boolean(),
+    geminiModel: z.string().nullable()
+  }),
+  realtime: z.object({
+    wsClients: z.number().int().min(0),
+    pushSubscriptions: z.number().int().min(0)
+  }),
+  totals: z.object({
+    users: z.number().int().min(0),
+    balls: z.number().int().min(0),
+    predictions: z.number().int().min(0),
+    chatMessages: z.number().int().min(0),
+    summaries: z.number().int().min(0)
+  }),
+  matches: z
+    .array(
+      z.object({
+        matchId: z.string().min(1),
+        balls: z.number().int().min(0),
+        predictions: z.number().int().min(0),
+        chatMessages: z.number().int().min(0),
+        summaries: z.number().int().min(0)
+      })
+    )
+    .optional()
+});
+export type AdminOverview = z.infer<typeof AdminOverviewSchema>;
+
 // --- Other WebSocket Messages & Query ---
 
 export const CommentaryMessageSchema = z.object({

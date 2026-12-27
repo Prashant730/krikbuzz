@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { VoiceAskButton } from "@/components/VoiceAskButton";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import { useAuth } from "@/lib/auth-context";
+import { useOptionalLiveMatchContext } from "@/lib/live-match-context";
 import {
   useOnlineStatus,
   type ConnectionState
@@ -36,6 +37,8 @@ export function AskPage({ connectionStatus }: AskPageProps) {
   const status = useOnlineStatus(connectionStatus);
   const connText = connectionMessage(status);
   const { user, token, authNotice } = useAuth();
+  const ctx = useOptionalLiveMatchContext();
+  const selectedMatchId = ctx?.selectedMatchId;
   const [matchId, setMatchId] = useState<string | null>(null);
   const [loadingMatch, setLoadingMatch] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -50,14 +53,20 @@ export function AskPage({ connectionStatus }: AskPageProps) {
     try {
       const rawMatches = await apiRequest<unknown>("/api/matches", { signal });
       const { matches } = MatchesResponseSchema.parse(rawMatches);
-      setMatchId(matches[0]?.id ?? null);
+      const current =
+        (selectedMatchId
+          ? matches.find((m) => m.id === selectedMatchId)
+          : undefined) ?? matches[0];
+      setMatchId(current?.id ?? null);
+      setHistory([]);
+      setAskError(null);
     } catch (err) {
       if (signal?.aborted) return;
       setLoadError(formatHttpError(err, "Could not load match context."));
     } finally {
       if (!signal?.aborted) setLoadingMatch(false);
     }
-  }, []);
+  }, [selectedMatchId]);
 
   useEffect(() => {
     const controller = new AbortController();

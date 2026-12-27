@@ -13,6 +13,7 @@ import {
   InMemoryRealtimeBus,
   type RealtimeBus
 } from "./realtime/bus.js";
+import { createAdminRouter, type AdminOverviewData } from "./routes/admin.js";
 import { createAskRouter } from "./routes/ask.js";
 import { createAuthRouter, type AuthUserRepo } from "./routes/auth.js";
 import { createChatRouter, type ChatRepo } from "./routes/chat.js";
@@ -31,6 +32,7 @@ export interface FullServerDeps {
   jwtSecret: string;
   jwtExpiresIn?: string;
   matchId?: string;
+  matchIds?: readonly string[];
   simulatorEnabled?: boolean;
   simulatorIntervalMs?: number;
   authRepo: AuthUserRepo;
@@ -42,6 +44,7 @@ export interface FullServerDeps {
   summaryRepo: SummaryRepo;
   moderator?: ChatModerator;
   commentaryService?: CommentaryService;
+  createCommentaryService?: (matchId: string) => CommentaryService;
   askService?: AskService;
   summaryService?: SummaryService;
   bus?: RealtimeBus;
@@ -55,12 +58,17 @@ export interface FullServerDeps {
   onWicketBall?: (ball: BallMessage) => Promise<unknown> | void;
   webDistDir?: string;
   push?: { service: WicketPushService; publicKey?: string };
+  getAdminOverview?: (ctx: {
+    wsClients: number;
+    pushSubscriptions: number;
+  }) => Promise<AdminOverviewData>;
 }
 
 export interface FullServerHandle {
   server: http.Server;
   hub: WsHub;
   simulator: MatchSimulator;
+  simulators: Map<string, MatchSimulator>;
   bus: RealtimeBus;
   start: (port?: number) => Promise<number>;
   shutdown: () => Promise<void>;
@@ -69,128 +77,146 @@ export interface FullServerHandle {
 export async function createFullServer(
   deps: FullServerDeps
 ): Promise<FullServerHandle> {
-  const matchId = deps.matchId ?? DEMO_MATCH_ID;
+  const matchIds =
+    deps.matchIds && deps.matchIds.length > 0
+      ? deps.matchIds
+      : [deps.matchId ?? DEMO_MATCH_ID];
+  const primaryMatchId = matchIds[0]!;
   const bus = deps.bus ?? new InMemoryRealtimeBus();
   const moderator = deps.moderator ?? new ChatModerator();
   const askService = deps.askService ?? new AskService();
 
-  const commentaryService =
-    deps.commentaryService ??
-    new CommentaryService({
-      repo: deps.commentaryRepo,
-      matchId,
-      onAsyncCommentary: (msg) => {
-        void bus.publish(matchId, msg);
-      }
-    });
-  await commentaryService.hydrateCache(matchId);
+  const commentaryServices = new Map<string, CommentaryService>();
+  for (const id of matchIds) {
+    const svc =
+      deps.createCommentaryService?.(id) ??
+      deps.commentaryService ??
+      new CommentaryService({
+        repo: deps.commentaryRepo,
+        matchId: id,
+        onAsyncCommentary: (msg) => {
+          void bus.publish(id, msg);
+        }
+      });
+    await svc.hydrateCache(id);
+    commentaryServices.set(id, svc);
+  }
 
   const summaryService =
     deps.summaryService ??
     new SummaryService({
       repo: deps.summaryRepo,
       onSummary: (summary) => {
-        void bus.publish(matchId, summary);
+        void bus.publish(summary.matchId, summary);
       }
     });
 
-  const simulator = new MatchSimulator({
-    matchId,
-    store: deps.simulatorStore,
-    intervalMs: deps.simulatorIntervalMs ?? 2500,
-    onBallCommitted: async (event) => {
-      deps.matchesRepo.invalidateCache?.();
-      // Broadcast saved ball immediately (never blocked by AI)
-      await bus.publish(event.matchId, event.ball);
+  const simulators = new Map<string, MatchSimulator>();
+  const startTimers: ReturnType<typeof setTimeout>[] = [];
 
-      // Non-blocking commentary (template immediately on miss, AI async)
-      const commentary = commentaryService.getCommentaryNow(event.ball);
-      await bus.publish(event.matchId, commentary);
+  for (const id of matchIds) {
+    const commentaryService = commentaryServices.get(id)!;
+    const sim = new MatchSimulator({
+      matchId: id,
+      store: deps.simulatorStore,
+      intervalMs: deps.simulatorIntervalMs ?? 2500,
+      onBallCommitted: async (event) => {
+        deps.matchesRepo.invalidateCache?.();
+        // Broadcast saved ball immediately (never blocked by AI)
+        await bus.publish(event.matchId, event.ball);
 
-      if (event.ball.wicket && deps.onWicketBall) {
-        void Promise.resolve(deps.onWicketBall(event.ball)).catch(() => {});
-      }
+        // Non-blocking commentary (template immediately on miss, AI async)
+        const commentary = commentaryService.getCommentaryNow(event.ball);
+        await bus.publish(event.matchId, commentary);
 
-      // Score completed over or void shortened over at innings end
-      if (event.overCompleted) {
-        const overBalls = await deps.predictionsRepo.getOverBalls(
-          event.matchId,
-          event.ball.cycle,
-          event.ball.innings,
-          event.ball.over
-        );
-        const scored = await deps.predictionsRepo.scoreOverTransaction({
-          matchId: event.matchId,
-          cycle: event.ball.cycle,
-          innings: event.ball.innings,
-          over: event.ball.over,
-          actualRuns: sumOverRuns(overBalls),
-          isVoid: false
-        });
-        if (scored > 0) {
-          const entries = await deps.predictionsRepo.getLeaderboard(event.matchId);
-          await bus.publish(event.matchId, {
-            type: "leaderboard",
-            matchId: event.matchId,
-            entries
-          });
+        if (event.ball.wicket && deps.onWicketBall) {
+          void Promise.resolve(deps.onWicketBall(event.ball)).catch(() => {});
         }
-      } else if (event.inningsEnded) {
-        const overBalls = await deps.predictionsRepo.getOverBalls(
-          event.matchId,
-          event.ball.cycle,
-          event.ball.innings,
-          event.ball.over
-        );
-        const legalCount = overBalls.filter((b) => b.isLegal).length;
-        if (legalCount < 6) {
-          const voided = await deps.predictionsRepo.scoreOverTransaction({
+
+        // Score completed over or void shortened over at innings end
+        if (event.overCompleted) {
+          const overBalls = await deps.predictionsRepo.getOverBalls(
+            event.matchId,
+            event.ball.cycle,
+            event.ball.innings,
+            event.ball.over
+          );
+          const scored = await deps.predictionsRepo.scoreOverTransaction({
             matchId: event.matchId,
             cycle: event.ball.cycle,
             innings: event.ball.innings,
             over: event.ball.over,
-            actualRuns: null,
-            isVoid: true
+            actualRuns: sumOverRuns(overBalls),
+            isVoid: false
           });
-          if (voided > 0) {
-            const entries = await deps.predictionsRepo.getLeaderboard(
-              event.matchId
-            );
+          if (scored > 0) {
+            const entries = await deps.predictionsRepo.getLeaderboard(event.matchId);
             await bus.publish(event.matchId, {
               type: "leaderboard",
               matchId: event.matchId,
               entries
             });
           }
+        } else if (event.inningsEnded) {
+          const overBalls = await deps.predictionsRepo.getOverBalls(
+            event.matchId,
+            event.ball.cycle,
+            event.ball.innings,
+            event.ball.over
+          );
+          const legalCount = overBalls.filter((b) => b.isLegal).length;
+          if (legalCount < 6) {
+            const voided = await deps.predictionsRepo.scoreOverTransaction({
+              matchId: event.matchId,
+              cycle: event.ball.cycle,
+              innings: event.ball.innings,
+              over: event.ball.over,
+              actualRuns: null,
+              isVoid: true
+            });
+            if (voided > 0) {
+              const entries = await deps.predictionsRepo.getLeaderboard(
+                event.matchId
+              );
+              await bus.publish(event.matchId, {
+                type: "leaderboard",
+                matchId: event.matchId,
+                entries
+              });
+            }
+          }
+        }
+
+        // Generate innings summary once (non-blocking)
+        if (event.inningsEnded) {
+          const inn = event.ball.innings === 2 ? 2 : 1;
+          void summaryService
+            .generateOnce(event.matchId, event.nextState, inn)
+            .catch((err: unknown) => {
+              logger.error({ err, matchId: event.matchId, inn }, "Summary generation failed");
+            });
         }
       }
+    });
 
-      // Generate innings summary once (non-blocking)
-      if (event.inningsEnded) {
-        const inn = event.ball.innings === 2 ? 2 : 1;
-        void summaryService
-          .generateOnce(event.matchId, event.nextState, inn)
-          .catch((err: unknown) => {
-            logger.error({ err, matchId: event.matchId, inn }, "Summary generation failed");
-          });
+    await sim.init();
+    const initialState = sim.getState();
+    await recoverUnscoredOvers({
+      matchId: id,
+      repo: deps.predictionsRepo,
+      oversPerInnings: initialState?.oversPerInnings ?? 20,
+      onLeaderboard: (entries) => {
+        void bus.publish(id, {
+          type: "leaderboard",
+          matchId: id,
+          entries
+        });
       }
-    }
-  });
+    });
+    simulators.set(id, sim);
+  }
 
-  await simulator.init();
-  const initialState = simulator.getState();
-  await recoverUnscoredOvers({
-    matchId,
-    repo: deps.predictionsRepo,
-    oversPerInnings: initialState?.oversPerInnings ?? 20,
-    onLeaderboard: (entries) => {
-      void bus.publish(matchId, {
-        type: "leaderboard",
-        matchId,
-        entries
-      });
-    }
-  });
+  const simulator = simulators.get(primaryMatchId)!;
 
   const apiRouter = express.Router();
   const getSecret = () => deps.jwtSecret;
@@ -215,14 +241,16 @@ export async function createFullServer(
     createPredictionsRouter({
       getSecret,
       repo: deps.predictionsRepo,
-      getMatchContext: (id) =>
-        id === matchId
+      getMatchContext: (id) => {
+        const sim = simulators.get(id);
+        return sim
           ? {
-              getState: () => simulator.getState(),
-              runInBallQueue: (fn) => simulator.runInQueue(fn),
-              oversPerInnings: simulator.getState()?.oversPerInnings ?? 20
+              getState: () => sim.getState(),
+              runInBallQueue: (fn) => sim.runInQueue(fn),
+              oversPerInnings: sim.getState()?.oversPerInnings ?? 20
             }
-          : undefined
+          : undefined;
+      }
     })
   );
   apiRouter.use(
@@ -242,13 +270,13 @@ export async function createFullServer(
       getSecret,
       askService,
       rateLimiter: deps.askLimiter,
-      getMatchState: (id) => (id === matchId ? simulator.getState() : undefined)
+      getMatchState: (id) => simulators.get(id)?.getState()
     })
   );
   apiRouter.use(
     createSimulateRouter({
       getSecret,
-      getSimulator: (id) => (id === matchId ? simulator : undefined),
+      getSimulator: (id) => simulators.get(id),
       resolveUserRole: deps.authRepo.findRoleById
         ? (userId) => deps.authRepo.findRoleById!(userId)
         : undefined
@@ -263,6 +291,24 @@ export async function createFullServer(
     );
   }
 
+  let getWsClients = () => 0;
+  if (deps.getAdminOverview) {
+    const getOverview = deps.getAdminOverview;
+    apiRouter.use(
+      createAdminRouter({
+        getSecret,
+        resolveUserRole: deps.authRepo.findRoleById
+          ? (userId) => deps.authRepo.findRoleById!(userId)
+          : undefined,
+        getOverview: () =>
+          getOverview({
+            wsClients: getWsClients(),
+            pushSubscriptions: deps.push?.service.getSubscriptionCount() ?? 0
+          })
+      })
+    );
+  }
+
   const app = createApp({ apiRouter, webDistDir: deps.webDistDir });
   const server = http.createServer(app);
   const hub = new WsHub({
@@ -270,23 +316,35 @@ export async function createFullServer(
     matchExists: (id) => deps.matchesRepo.matchExists(id),
     getBallsSince: (id, since) => deps.matchesRepo.getBallsSince(id, since)
   });
+  getWsClients = () => hub.getClientCount();
 
   const unsubscribe = bus.subscribe((targetMatchId, msg) => {
-    if (!deps.simulatorEnabled && targetMatchId === matchId && msg.type === "ball") {
-      simulator.applyExternalBall(msg);
+    if (!deps.simulatorEnabled && msg.type === "ball") {
+      simulators.get(targetMatchId)?.applyExternalBall(msg);
       deps.matchesRepo.invalidateCache?.();
     }
     hub.broadcast(targetMatchId, msg);
   });
 
   if (deps.simulatorEnabled) {
-    simulator.start();
+    let idx = 0;
+    for (const sim of simulators.values()) {
+      if (idx === 0) {
+        sim.start();
+      } else {
+        const timer = setTimeout(() => sim.start(), idx * 800);
+        timer.unref();
+        startTimers.push(timer);
+      }
+      idx += 1;
+    }
   }
 
   return {
     server,
     hub,
     simulator,
+    simulators,
     bus,
     async start(port = 3000) {
       await new Promise<void>((resolve) => {
@@ -296,8 +354,11 @@ export async function createFullServer(
       return addr.port;
     },
     async shutdown() {
-      simulator.stop();
-      await simulator.waitForIdle();
+      for (const timer of startTimers) clearTimeout(timer);
+      for (const sim of simulators.values()) sim.stop();
+      await Promise.all(
+        Array.from(simulators.values(), (sim) => sim.waitForIdle())
+      );
       unsubscribe();
       await hub.close();
       await bus.close();

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { MATCH_CATALOG } from "@krikbuzz/shared";
 import { PGlite } from "@electric-sql/pglite";
 import type { PrismaClient } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -160,7 +161,7 @@ describe("seedDatabase and 50-cycle retention", () => {
 
     expect(first).toEqual(second);
     expect(users.size).toBe(1);
-    expect(matches.size).toBe(1);
+    expect(matches.size).toBe(MATCH_CATALOG.length);
   });
 
   it("prunes cycles older than the last 50 while keeping recent cycles", async () => {

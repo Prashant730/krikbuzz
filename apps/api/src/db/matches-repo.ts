@@ -1,8 +1,8 @@
 import {
   createInitialMatchState,
+  DEMO_MATCH_ID,
+  getMatchTeams,
   replayBalls,
-  TEAM_A,
-  TEAM_B,
   toScoreSummary,
   type MatchSummary
 } from "@krikbuzz/shared";
@@ -30,15 +30,21 @@ export function createPrismaMatchesRepo(db: PrismaClient): MatchesRepo {
       }
       inFlightMatches = (async () => {
         const rows = await db.match.findMany({ orderBy: { id: "asc" } });
+        rows.sort((a, b) => {
+          if (a.id === DEMO_MATCH_ID) return -1;
+          if (b.id === DEMO_MATCH_ID) return 1;
+          return a.id.localeCompare(b.id);
+        });
         const results: MatchSummary[] = [];
         for (const m of rows) {
           const cycleBallRows = await db.ball.findMany({
             where: { matchId: m.id, cycle: m.cycle },
             orderBy: { seq: "asc" }
           });
+          const { teamA, teamB } = getMatchTeams(m.id);
           const base = createInitialMatchState({
-            teamA: TEAM_A,
-            teamB: TEAM_B,
+            teamA,
+            teamB,
             cycle: m.cycle,
             oversPerInnings: m.oversPerInnings,
             lastSeq: m.cycleStartSeq
