@@ -4,6 +4,7 @@ import tseslint from "typescript-eslint";
 export default tseslint.config(
   {
     ignores: [
+      ".github/**",
       "apps/web/public/**",
       "**/node_modules/**",
       "**/dist/**",
