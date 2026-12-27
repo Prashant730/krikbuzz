@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { VoiceAskButton } from "@/components/VoiceAskButton";
 import { WicketPushButton } from "@/components/WicketPushButton";
@@ -25,7 +26,11 @@ describe("Phase 19 bonus features", () => {
       http.get("/api/matches", () => HttpResponse.error())
     );
 
-    render(<LivePage enableSocket={false} />);
+    render(
+      <MemoryRouter>
+        <LivePage enableSocket={false} />
+      </MemoryRouter>
+    );
     expect(await screen.findByText(/Offline scorecard · Last updated/)).toBeInTheDocument();
     expect(screen.getByTestId("score-total")).toHaveTextContent("112/3");
   });

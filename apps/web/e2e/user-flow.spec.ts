@@ -25,11 +25,11 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
       innings: 1,
       battingTeam: "Mumbai Meteors",
       bowlingTeam: "Bengaluru Bolts",
-      runs: 14,
+      runs: 4,
       wickets: 0,
-      overs: "1.2",
-      legalBalls: 8,
-      runRate: 10.5,
+      overs: "0.1",
+      legalBalls: 1,
+      runRate: 24,
       target: null,
       requiredRunRate: null,
       status: "live",
@@ -143,7 +143,7 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        answer: "Mumbai Meteors are 14/0 in 1.2 overs.",
+        answer: "Mumbai Meteors are 4/0 in 0.1 overs.",
         intent: "score"
       })
     })
@@ -157,19 +157,18 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
   await page.getByRole("button", { name: "Create account" }).click();
 
   // 2. Watch live
-  await expect(page.getByTestId("score-total")).toHaveText("14/0");
+  await expect(page.getByTestId("score-total")).toHaveText("4/0");
   await expect(page.getByText("E2E Fan")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   // 3. Predict
   await page.goto("/predict");
-  await page.getByText("11+ runs").click();
-  await page.getByRole("button", { name: "Lock prediction" }).click();
-  await expect(page.getByText("Locked", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "11+" }).click();
+  await expect(page.getByText("Locked. This over has started.")).toBeVisible();
 
   // 4. Chat
   await page.goto("/chat");
-  await page.getByLabel("Message").fill("What a start!");
+  await page.getByLabel("Write a message").fill("What a start!");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("What a start!")).toBeVisible();
 
@@ -178,6 +177,6 @@ test("full user flow: signup, watch live, predict, chat, ask + axe check", async
   await page.getByRole("button", { name: "What is the score?" }).click();
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(
-    page.getByText("Mumbai Meteors are 14/0 in 1.2 overs.")
+    page.getByText("Mumbai Meteors are 4/0 in 0.1 overs.")
   ).toBeVisible();
 });

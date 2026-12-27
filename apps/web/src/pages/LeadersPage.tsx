@@ -4,14 +4,13 @@ import {
   type LeaderboardEntry
 } from "@krikbuzz/shared";
 import { useCallback, useEffect, useState } from "react";
-import { ConnectionBanner } from "@/components/ConnectionBanner";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import {
   useOnlineStatus,
   type ConnectionState
 } from "@/lib/use-online-status";
+import { Leaders, Notice } from "@/ui/KrikbuzzUI";
+import { connectionMessage } from "@/ui/mappers";
 
 interface LeadersPageProps {
   connectionStatus?: ConnectionState;
@@ -19,6 +18,7 @@ interface LeadersPageProps {
 
 export function LeadersPage({ connectionStatus }: LeadersPageProps) {
   const status = useOnlineStatus(connectionStatus);
+  const connText = connectionMessage(status);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,108 +55,31 @@ export function LeadersPage({ connectionStatus }: LeadersPageProps) {
   }, [loadLeaderboard]);
 
   return (
-    <section aria-labelledby="leaders-heading" className="space-y-4">
-      <div className="space-y-1">
-        <h1
-          id="leaders-heading"
-          className="text-xl font-bold tracking-tight sm:text-2xl"
-        >
-          Leaderboard
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Cumulative prediction points across all match cycles.
-        </p>
-      </div>
-
-      <ConnectionBanner status={status} />
+    <div className="kb-col kb-narrow">
+      {connText && <Notice text={connText} />}
 
       {loading && (
-        <Card aria-label="Loading leaderboard">
-          <CardContent className="space-y-3 p-4">
-            {[1, 2, 3].map((row) => (
-              <div
-                key={row}
-                className="h-9 animate-pulse rounded-lg bg-muted"
-              />
-            ))}
-          </CardContent>
-        </Card>
+        <>
+          <h1>Leaderboard</h1>
+          <Notice text="Loading leaderboard…" />
+        </>
       )}
 
       {!loading && error && (
-        <Card>
-          <CardContent className="space-y-3 p-4" role="alert">
-            <p className="text-sm text-destructive">{error}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadLeaderboard()}
-            >
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
+        <>
+          <h1>Leaderboard</h1>
+          <Notice text={error} role="alert" onRetry={() => void loadLeaderboard()} />
+        </>
       )}
 
-      {!loading && !error && entries.length === 0 && (
-        <Card>
-          <CardContent className="p-6 text-center text-sm text-muted-foreground">
-            No scored predictions yet. Be the first on the board!
-          </CardContent>
-        </Card>
+      {!loading && !error && (
+        <Leaders
+          rows={entries.map((entry) => ({
+            name: entry.name,
+            points: entry.points
+          }))}
+        />
       )}
-
-      {!loading && !error && entries.length > 0 && (
-        <Card>
-          <CardContent className="overflow-x-auto p-0">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">
-                Fan prediction leaderboard ranked by points
-              </caption>
-              <thead className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-4 py-2.5">
-                    #
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Fan
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 text-right">
-                    Exact
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 text-right">
-                    Adj
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 text-right">
-                    Pts
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {entries.map((entry) => (
-                  <tr key={entry.userId}>
-                    <td className="px-4 py-3 font-bold tabular-nums">
-                      {entry.rank}
-                    </td>
-                    <td className="max-w-[180px] truncate px-4 py-3 font-semibold">
-                      {entry.name}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                      {entry.exactHits}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                      {entry.adjacentHits}
-                    </td>
-                    <td className="px-4 py-3 text-right font-bold tabular-nums text-primary">
-                      {entry.points}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
-      )}
-    </section>
+    </div>
   );
 }

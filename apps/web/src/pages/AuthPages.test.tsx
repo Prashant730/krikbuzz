@@ -66,9 +66,7 @@ describe("AuthPages", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(screen.getByRole("button", { name: "Signing in…" })).toBeDisabled();
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Live Match" })
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("score-total")).toHaveTextContent("112/3");
     expect(screen.getByText("Riya Sharma")).toBeInTheDocument();
   });
 
@@ -125,9 +123,7 @@ describe("AuthPages", () => {
     await user.type(screen.getByLabelText("Password"), "password123");
     await user.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Live Match" })
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("score-total")).toHaveTextContent("112/3");
     expect(screen.getByText("Karan Patel")).toBeInTheDocument();
   });
 });

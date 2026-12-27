@@ -28,18 +28,17 @@ test("real unmocked flow: signup, watch live WS update, predict, chat, ask + axe
   // 3. Predict next over against real API + ball queue lock
   await page.getByRole("link", { name: "Predict" }).first().click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Over Predictions" })
+    page.getByRole("heading", { level: 1, name: /^Predict over / })
   ).toBeVisible();
-  await page.getByText("6–10 runs").click();
-  await page.getByRole("button", { name: "Lock prediction" }).click();
-  await expect(page.getByText("Locked", { exact: true })).toBeVisible({
+  await page.getByRole("button", { name: "6-10" }).click();
+  await expect(page.getByText("Locked. This over has started.")).toBeVisible({
     timeout: 10_000
   });
 
   // 4. Chat (moderated & saved in real Postgres + broadcast via real WS)
   await page.getByRole("link", { name: "Chat" }).first().click();
   const chatText = `Live cheers ${Date.now()}`;
-  await page.getByLabel("Message").fill(chatText);
+  await page.getByLabel("Write a message").fill(chatText);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(chatText)).toBeVisible({ timeout: 10_000 });
 

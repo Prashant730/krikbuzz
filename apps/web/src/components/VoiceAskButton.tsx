@@ -1,6 +1,5 @@
 import { Mic } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 
 interface SpeechRecognitionResultLike {
   0: { transcript: string };
@@ -63,15 +62,14 @@ export function VoiceAskButton({
   };
 
   return (
-    <Button
+    <button
       type="button"
-      variant={listening ? "secondary" : "outline"}
-      size="icon"
+      className="kb-btn"
       disabled={disabled || listening}
       aria-label={listening ? "Listening for question" : "Ask by voice"}
       onClick={handleListen}
     >
-      <Mic className="h-4 w-4" aria-hidden="true" />
-    </Button>
+      <Mic size={16} aria-hidden />
+    </button>
   );
 }

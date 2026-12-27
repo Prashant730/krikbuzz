@@ -6,26 +6,16 @@ import {
   type Prediction,
   type PredictionBucket
 } from "@krikbuzz/shared";
-import { Lock } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { ConnectionBanner } from "@/components/ConnectionBanner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiRequest, formatHttpError } from "@/lib/api-fetch";
 import { useAuth } from "@/lib/auth-context";
 import {
   useOnlineStatus,
   type ConnectionState
 } from "@/lib/use-online-status";
-import { cn } from "@/lib/utils";
-
-const BUCKETS: readonly { value: PredictionBucket; label: string }[] = [
-  { value: "0-5", label: "0–5 runs" },
-  { value: "6-10", label: "6–10 runs" },
-  { value: "11+", label: "11+ runs" }
-];
+import { Notice, Predict } from "@/ui/KrikbuzzUI";
+import { connectionMessage } from "@/ui/mappers";
 
 function getNextTargetOver(match: MatchSummary): {
   innings: number;
@@ -54,10 +44,10 @@ interface PredictPageProps {
 
 export function PredictPage({ connectionStatus }: PredictPageProps) {
   const status = useOnlineStatus(connectionStatus);
+  const connText = connectionMessage(status);
   const { user, token, authNotice } = useAuth();
   const [match, setMatch] = useState<MatchSummary | null>(null);
   const [predictions, setPredictions] = useState<Prediction[]>([]);
-  const [bucket, setBucket] = useState<PredictionBucket>("6-10");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,9 +101,11 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
       : undefined;
   const isLocked = Boolean(existingForTarget) || lockedByServer;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!match || !target || !token || isLocked || status === "offline") return;
+  const handlePick = async (value: string) => {
+    if (!match || !target || !token || isLocked || status === "offline" || submitting) {
+      return;
+    }
+    const bucket = value as PredictionBucket;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -143,199 +135,110 @@ export function PredictPage({ connectionStatus }: PredictPageProps) {
     }
   };
 
+  const statusMessage = existingForTarget
+    ? `Prediction locked: ${existingForTarget.bucket} runs.`
+    : submitting
+      ? "Submitting prediction…"
+      : match && target
+        ? `Innings ${target.innings}`
+        : undefined;
+
   return (
-    <section aria-labelledby="predict-heading" className="space-y-4">
-      <div className="space-y-1">
-        <h1 id="predict-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
-          Over Predictions
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          10 pts exact, 3 pts adjacent bucket. Over runs include extras.
-        </p>
-      </div>
-
-      <ConnectionBanner status={status} />
-
-      {!user && authNotice && (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
+    <div className="kb-col kb-narrow">
+      {connText && <Notice text={connText} />}
+      {!user && authNotice && error !== authNotice && (
+        <p role="alert" className="kb-alert">
           {authNotice}
-        </div>
+        </p>
       )}
 
       {loading && (
-        <Card aria-label="Loading predictions">
-          <CardContent className="space-y-3 p-4">
-            <div className="h-5 w-44 animate-pulse rounded bg-muted" />
-            <div className="h-10 w-full animate-pulse rounded bg-muted" />
-          </CardContent>
-        </Card>
+        <>
+          <h1>Predict</h1>
+          <Notice text="Loading predictions…" />
+        </>
       )}
 
       {!loading && error && (
-        <Card>
-          <CardContent className="space-y-3 p-4" role="alert">
-            <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" size="sm" onClick={() => void loadData()}>
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
+        <>
+          <h1>Predict</h1>
+          <Notice text={error} role="alert" onRetry={() => void loadData()} />
+        </>
       )}
 
       {!loading && !error && !match && (
-        <Card>
-          <CardContent className="p-6 text-center text-sm text-muted-foreground">
-            No live match available for predictions right now.
-          </CardContent>
-        </Card>
+        <>
+          <h1>Predict</h1>
+          <Notice text="No live match available for predictions right now." />
+        </>
       )}
 
       {!loading && !error && match && target && (
         <>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <CardTitle>
-                Innings {target.innings} · Over {target.over}
-              </CardTitle>
-              {isLocked && (
-                <Badge variant="outline" className="gap-1">
-                  <Lock className="h-3 w-3" aria-hidden="true" />
-                  Locked
-                </Badge>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {!user ? (
-                <p className="text-sm text-muted-foreground">
-                  <Link to="/login" className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-2">
-                    Sign in
-                  </Link>{" "}
-                  to lock in your prediction for over {target.over}.
-                </p>
-              ) : (
-                <form
-                  onSubmit={(e) => void handleSubmit(e)}
-                  className="space-y-4"
-                >
-                  {submitError && (
-                    <div
-                      role="alert"
-                      className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                    >
-                      {submitError}
-                    </div>
-                  )}
+          {submitError && (
+            <p role="alert" className="kb-alert">
+              {submitError}
+            </p>
+          )}
+          <Predict
+            over={target.over}
+            picked={existingForTarget?.bucket}
+            locked={isLocked}
+            message={statusMessage}
+            disabled={!user || submitting || status === "offline"}
+            onPick={(bucket) => void handlePick(bucket)}
+          />
 
-                  <fieldset
-                    disabled={isLocked || submitting || status === "offline"}
-                    className="space-y-2"
+          {!user && (
+            <div className="kb-card">
+              <p className="kb-muted" style={{ margin: 0 }}>
+                <Link to="/login" className="kb-link">
+                  Sign in
+                </Link>{" "}
+                to lock in your prediction for over {target.over}.
+              </p>
+            </div>
+          )}
+
+          <section className="kb-card kb-col">
+            <h2>Your predictions</h2>
+            {predictions.length === 0 ? (
+              <p className="kb-muted" style={{ margin: 0 }}>
+                You have not submitted any predictions yet.
+              </p>
+            ) : (
+              <div>
+                {predictions.map((pred) => (
+                  <div
+                    key={pred.id}
+                    className="kb-item"
+                    style={{ justifyContent: "space-between", alignItems: "center" }}
                   >
-                    <legend className="text-xs font-medium text-muted-foreground">
-                      Select expected runs
-                    </legend>
-                    <div className="grid grid-cols-3 gap-2">
-                      {BUCKETS.map((option) => {
-                        const selected = bucket === option.value;
-                        return (
-                          <label
-                            key={option.value}
-                            className={cn(
-                              "flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2.5 text-center text-xs font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                              selected
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border bg-card text-foreground hover:bg-muted",
-                              (isLocked || status === "offline") &&
-                                "cursor-not-allowed opacity-60"
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              name="bucket"
-                              value={option.value}
-                              checked={selected}
-                              onChange={() => setBucket(option.value)}
-                              className="sr-only"
-                            />
-                            {option.label}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-
-                  {isLocked ? (
-                    <p className="text-xs text-muted-foreground">
-                      {existingForTarget
-                        ? `Prediction locked: ${existingForTarget.bucket} runs.`
-                        : "This over is already locked."}
-                    </p>
-                  ) : (
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={submitting || status === "offline"}
-                    >
-                      {submitting ? "Submitting…" : "Lock prediction"}
-                    </Button>
-                  )}
-                </form>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Your predictions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {predictions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  You have not submitted any predictions yet.
-                </p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {predictions.map((pred) => (
-                    <li
-                      key={pred.id}
-                      className="flex items-center justify-between gap-2 py-2.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium tabular-nums">
-                          C{pred.cycle} · Inn {pred.innings} · Over {pred.over}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Pick: {pred.bucket}
-                          {pred.actualRuns !== null
-                            ? ` · Actual: ${pred.actualRuns}`
-                            : ""}
-                        </p>
+                    <div>
+                      <strong>
+                        C{pred.cycle} · Inn {pred.innings} · Over {pred.over}
+                      </strong>
+                      <div className="kb-muted">
+                        Pick: {pred.bucket}
+                        {pred.actualRuns !== null
+                          ? ` · Actual: ${pred.actualRuns}`
+                          : ""}
                       </div>
-                      <Badge
-                        variant={
-                          pred.status === "scored"
-                            ? "primary"
-                            : pred.status === "void"
-                              ? "outline"
-                              : "default"
-                        }
-                      >
-                        {pred.status === "scored"
-                          ? `${pred.points ?? 0} pts`
-                          : pred.status === "void"
-                            ? "Void"
-                            : "Pending"}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                    </div>
+                    <strong>
+                      {pred.status === "scored"
+                        ? `${pred.points ?? 0} pts`
+                        : pred.status === "void"
+                          ? "Void"
+                          : "Pending"}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
-    </section>
+    </div>
   );
 }

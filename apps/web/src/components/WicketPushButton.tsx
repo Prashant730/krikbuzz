@@ -1,6 +1,5 @@
 import { Bell } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 
 export function WicketPushButton() {
   const [status, setStatus] = useState<
@@ -29,21 +28,22 @@ export function WicketPushButton() {
 
   if (status === "denied") {
     return (
-      <p className="text-xs text-muted-foreground" role="status">
+      <p className="kb-muted" role="status" style={{ margin: 0 }}>
         Wicket alerts blocked — enable notifications in browser settings.
       </p>
     );
   }
 
   return (
-    <Button
-      variant={status === "enabled" ? "secondary" : "outline"}
-      size="sm"
+    <button
+      type="button"
+      className="kb-btn"
       disabled={status === "enabled"}
+      aria-pressed={status === "enabled"}
       onClick={() => void handleEnable()}
     >
-      <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+      <Bell size={16} aria-hidden />
       <span>{status === "enabled" ? "Wicket alerts on" : "Wicket alerts"}</span>
-    </Button>
+    </button>
   );
 }

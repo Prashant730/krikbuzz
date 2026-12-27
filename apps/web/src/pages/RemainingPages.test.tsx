@@ -49,7 +49,7 @@ describe("PredictPage", () => {
     );
 
     const { rerender } = renderWithAuth(<PredictPage />);
-    expect(screen.getByLabelText("Loading predictions")).toBeInTheDocument();
+    expect(screen.getByText("Loading predictions…")).toBeInTheDocument();
     expect(
       await screen.findByText("You have not submitted any predictions yet.")
     ).toBeInTheDocument();
@@ -64,11 +64,9 @@ describe("PredictPage", () => {
       </AuthProvider>
     );
     expect(
-      screen.getByText("Offline — showing last known data.")
+      screen.getByText("You are offline. Live updates will resume when reconnected.")
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Lock prediction" })
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "6-10" })).toBeDisabled();
 
     rerender(
       <AuthProvider>
@@ -79,25 +77,29 @@ describe("PredictPage", () => {
         </MemoryRouter>
       </AuthProvider>
     );
-    expect(
-      screen.getByText("Reconnecting to live match…")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Reconnecting to live feed…")).toBeInTheDocument();
   });
 
-  it("shows locked prediction after submit and handles 409/401 errors", async () => {
+  it("shows locked prediction after submit", async () => {
     const user = userEvent.setup();
     renderWithAuth(<PredictPage />);
 
     expect(
-      await screen.findByRole("heading", { name: "Innings 2 · Over 14" })
+      await screen.findByRole("heading", { level: 1, name: "Predict over 14" })
     ).toBeInTheDocument();
-    await user.click(screen.getByText("11+ runs"));
-    await user.click(screen.getByRole("button", { name: "Lock prediction" }));
+    await user.click(screen.getByRole("button", { name: "11+" }));
 
-    expect(await screen.findByText("Locked")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Locked. This over has started.")
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Prediction locked: 11+ runs.")
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "11+" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "11+" })).toBeDisabled();
   });
 
   it("displays 409 message and locks UI when server rejects late prediction", async () => {
@@ -112,13 +114,15 @@ describe("PredictPage", () => {
     const user = userEvent.setup();
     renderWithAuth(<PredictPage />);
 
-    await screen.findByRole("button", { name: "Lock prediction" });
-    await user.click(screen.getByRole("button", { name: "Lock prediction" }));
+    await screen.findByRole("button", { name: "6-10" });
+    await user.click(screen.getByRole("button", { name: "6-10" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Over already started"
     );
-    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(
+      screen.getByText("Locked. This over has started.")
+    ).toBeInTheDocument();
   });
 
   it("displays 401 error message when predictions/me returns 401", async () => {
@@ -138,7 +142,7 @@ describe("PredictPage", () => {
 });
 
 describe("LeadersPage", () => {
-  it("handles loading, data, empty, and error states", async () => {
+  it("handles loading, empty, and error states", async () => {
     server.use(
       http.get("/api/matches/:id/leaderboard", async () => {
         await delay(40);
@@ -146,18 +150,16 @@ describe("LeadersPage", () => {
       })
     );
     renderWithAuth(<LeadersPage />, false);
-    expect(screen.getByLabelText("Loading leaderboard")).toBeInTheDocument();
+    expect(screen.getByText("Loading leaderboard…")).toBeInTheDocument();
     expect(
-      await screen.findByText(
-        "No scored predictions yet. Be the first on the board!"
-      )
+      await screen.findByText("No points yet. Make a prediction to join.")
     ).toBeInTheDocument();
   });
 
   it("renders ranked entries and handles server error", async () => {
     renderWithAuth(<LeadersPage />, false);
     expect(await screen.findByText("Riya Sharma")).toBeInTheDocument();
-    expect(screen.getByText("23")).toBeInTheDocument();
+    expect(screen.getByText("23 points")).toBeInTheDocument();
 
     cleanup();
     server.use(
@@ -207,7 +209,12 @@ describe("ChatPage", () => {
       http.get("/api/matches/:id/chat", () => HttpResponse.json({ messages: [] })),
       http.post("/api/matches/:id/chat", () =>
         HttpResponse.json(
-          { error: { code: "MODERATION_BLOCKED", message: "Message blocked by moderation" } },
+          {
+            error: {
+              code: "MODERATION_BLOCKED",
+              message: "Message blocked by moderation"
+            }
+          },
           { status: 422 }
         )
       )
@@ -216,10 +223,10 @@ describe("ChatPage", () => {
     renderWithAuth(<ChatPage />);
 
     expect(
-      await screen.findByText("No messages yet. Start the conversation!")
+      await screen.findByText("No messages yet. Start the chat.")
     ).toBeInTheDocument();
 
-    const input = screen.getByLabelText("Message");
+    const input = screen.getByLabelText("Write a message");
     await user.type(input, "bad message{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Message blocked by moderation"
@@ -228,7 +235,12 @@ describe("ChatPage", () => {
     server.use(
       http.post("/api/matches/:id/chat", () =>
         HttpResponse.json(
-          { error: { code: "RATE_LIMITED", message: "Too many messages. Slow down." } },
+          {
+            error: {
+              code: "RATE_LIMITED",
+              message: "Too many messages. Slow down."
+            }
+          },
           { status: 429 }
         )
       )
@@ -264,7 +276,7 @@ describe("AskPage", () => {
         )
       )
     );
-    await user.type(screen.getByLabelText("Your question"), "Top scorer?");
+    await user.type(screen.getByLabelText("Who is the top scorer?"), "Top scorer?");
     await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Ask limit reached");
 

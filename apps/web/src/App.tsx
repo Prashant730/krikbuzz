@@ -1,11 +1,58 @@
-import { Navigate, Route, Routes } from "react-router";
-import { AppShell } from "@/components/AppShell";
+import { Moon, Sun } from "lucide-react";
+import { Link, Navigate, Outlet, Route, Routes } from "react-router";
+import { Toaster } from "sonner";
+import { useAuth } from "@/lib/auth-context";
+import { useTheme } from "@/lib/theme";
 import { AskPage } from "@/pages/AskPage";
 import { LoginPage, SignupPage } from "@/pages/AuthPages";
 import { ChatPage } from "@/pages/ChatPage";
 import { LeadersPage } from "@/pages/LeadersPage";
 import { LivePage } from "@/pages/LivePage";
 import { PredictPage } from "@/pages/PredictPage";
+import { Shell } from "@/ui/KrikbuzzUI";
+
+function AppShell() {
+  const { user, clearSession } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  const actions = (
+    <>
+      <button
+        type="button"
+        className="kb-btn"
+        aria-label={
+          theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+        }
+        onClick={toggleTheme}
+      >
+        {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+      </button>
+      {user ? (
+        <>
+          <span className="kb-name" title={user.name}>
+            {user.name}
+          </span>
+          <button type="button" className="kb-btn" onClick={() => clearSession()}>
+            Sign out
+          </button>
+        </>
+      ) : (
+        <Link to="/login" className="kb-btn primary">
+          Sign in
+        </Link>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <Shell actions={actions}>
+        <Outlet />
+      </Shell>
+      <Toaster theme={theme} position="top-center" richColors />
+    </>
+  );
+}
 
 export function AppRoutes() {
   return (

@@ -30,10 +30,10 @@ function renderAt(path: string) {
 
 describe("AppShell and routes", () => {
   it.each([
-    ["/live", "Live Match"],
-    ["/predict", "Over Predictions"],
-    ["/chat", "Match Chat"],
-    ["/ask", "Ask the Match"],
+    ["/live", "Live match"],
+    ["/predict", "Predict"],
+    ["/chat", "Fan chat"],
+    ["/ask", "Ask the match"],
     ["/leaders", "Leaderboard"],
     ["/login", "Sign in"],
     ["/signup", "Create account"]
@@ -47,7 +47,7 @@ describe("AppShell and routes", () => {
   it("redirects / and unknown routes to /live", () => {
     renderAt("/does-not-exist");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Live Match" })
+      screen.getByRole("heading", { level: 1, name: "Live match" })
     ).toBeInTheDocument();
   });
 
@@ -55,14 +55,14 @@ describe("AppShell and routes", () => {
     const user = userEvent.setup();
     renderAt("/live");
 
-    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    const nav = screen.getByRole("navigation", { name: "Main" });
     for (const label of ["Live", "Predict", "Chat", "Ask", "Leaders"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
 
     await user.click(within(nav).getByRole("link", { name: "Predict" }));
     expect(
-      screen.getByRole("heading", { level: 1, name: "Over Predictions" })
+      await screen.findByRole("heading", { level: 1, name: /^Predict/ })
     ).toBeInTheDocument();
   });
 

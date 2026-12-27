@@ -21,10 +21,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'", "'unsafe-inline'"],
-          styleSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
           connectSrc: ["'self'", "ws:", "wss:"],
           imgSrc: ["'self'", "data:"],
-          fontSrc: ["'self'", "data:"]
+          fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"]
         }
       }
     })
