@@ -122,6 +122,7 @@ async function main() {
       points: 15,
       duration: 60
     }),
+    push: { service: pushService, publicKey: process.env.VAPID_PUBLIC_KEY },
     onWicketBall: (ball) => pushService.notifyIfWicket(ball)
   });
 

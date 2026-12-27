@@ -56,7 +56,7 @@ export class WicketPushService {
 
     const payload = JSON.stringify({
       title: "WICKET!",
-      body: `${ball.wicket.playerOut} (${ball.wicket.kind.replace("_", " ")}) off ${ball.bowler} at ${ball.over}.${ball.ball}`
+      body: `${ball.wicket.playerOut} (${ball.wicket.kind.replace("_", " ")}) off ${ball.bowler} at ${ball.over - 1}.${ball.ball}`
     });
 
     let sent = 0;

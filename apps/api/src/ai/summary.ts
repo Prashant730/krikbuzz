@@ -97,7 +97,8 @@ export function createGroqSummaryPhraser(options: {
       {
         model: options.model,
         temperature: 0.3,
-        max_tokens: 120,
+        max_tokens: 600,
+        ...(options.model.includes("gpt-oss") ? { reasoning_effort: "low" as const } : {}),
         messages: [
           {
             role: "system",

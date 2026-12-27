@@ -20,7 +20,9 @@ export default defineConfig({
         start_url: "/live"
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"]
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        importScripts: ["push-sw.js"],
+        navigateFallbackDenylist: [/^\/api/, /^\/ws/]
       }
     })
   ],

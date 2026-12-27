@@ -148,7 +148,8 @@ export function createGroqAskClassifier(options: {
       {
         model: options.model,
         temperature: 0,
-        max_tokens: 80,
+        max_tokens: 600,
+        ...(options.model.includes("gpt-oss") ? { reasoning_effort: "low" as const } : {}),
         response_format: { type: "json_object" },
         messages: [
           {

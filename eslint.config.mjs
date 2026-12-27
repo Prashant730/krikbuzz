@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [
+    ignores: ["apps/web/public/**", 
       "**/node_modules/**",
       "**/dist/**",
       "**/coverage/**",

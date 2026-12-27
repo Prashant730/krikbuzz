@@ -21,6 +21,8 @@ import {
   createPredictionsRouter,
   recoverUnscoredOvers
 } from "./routes/predictions.js";
+import { createPushRouter } from "./routes/push.js";
+import type { WicketPushService } from "./push/service.js";
 import { createSimulateRouter } from "./routes/simulate.js";
 import { MatchSimulator, type SimulatorStore } from "./simulator/service.js";
 import { WsHub } from "./ws/hub.js";
@@ -48,6 +50,7 @@ export interface FullServerDeps {
   askLimiter?: RateLimiterAbstract;
   onWicketBall?: (ball: BallMessage) => Promise<unknown> | void;
   webDistDir?: string;
+  push?: { service: WicketPushService; publicKey?: string };
 }
 
 export interface FullServerHandle {
@@ -236,6 +239,10 @@ export async function createFullServer(
       getSimulator: (id) => (id === matchId ? simulator : undefined)
     })
   );
+
+  if (deps.push) {
+    apiRouter.use(createPushRouter(deps.push.service, deps.push.publicKey));
+  }
 
   const app = createApp({ apiRouter, webDistDir: deps.webDistDir });
   const server = http.createServer(app);

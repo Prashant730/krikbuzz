@@ -1,4 +1,5 @@
 FROM node:22-alpine AS base
+RUN apk add --no-cache openssl
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 
@@ -14,6 +15,7 @@ COPY apps/api apps/api
 RUN pnpm build
 
 FROM node:22-alpine AS runtime
+RUN apk add --no-cache openssl
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=base /app /app

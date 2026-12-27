@@ -54,6 +54,7 @@ const LEET_MAP: Record<string, string> = {
 export function normalizeModerationText(input: string): string {
   const lowered = input
     .toLowerCase()
+    .replace(/!+(?=\s|$)/g, "")
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(/[@401!|3$57]/g, (ch) => LEET_MAP[ch] ?? ch)
     .replace(/[^a-z0-9\s]/g, " ")
@@ -80,28 +81,23 @@ export function checkLocalModeration(rawText: string): {
     return { blocked: true, reason: "obscenity_normalized" };
   }
 
+  // Match whole words; join only runs of single letters ("c h u t i y a"),
+  // never neighbouring words, so "over and in" is not read as abuse.
   const tokens = normalized.split(" ").filter(Boolean);
-  const compact = tokens.join("");
-  const compactCollapsed = collapseDoubleLetters(compact);
-
-  if (obscenityMatcher.hasMatch(compactCollapsed)) {
-    return { blocked: true, reason: "obscenity_compact" };
+  const spaced = (normalized.match(/\b[a-z](?: [a-z]\b){2,}/g) ?? []).map((run) =>
+    run.replace(/ /g, "")
+  );
+  if (spaced.some((word) => obscenityMatcher.hasMatch(word))) {
+    return { blocked: true, reason: "obscenity_spaced" };
   }
 
-  for (const term of HINGLISH_BLOCKLIST) {
-    if (TOKEN_ONLY_TERMS.has(term)) {
-      if (tokens.includes(term)) {
-        return { blocked: true, reason: `hinglish:${term}` };
-      }
-      continue;
-    }
-    const collapsedTerm = collapseDoubleLetters(term);
-    if (
-      tokens.some((t) => t === term || collapseDoubleLetters(t) === collapsedTerm) ||
-      compact.includes(term) ||
-      compactCollapsed.includes(collapsedTerm)
-    ) {
-      return { blocked: true, reason: `hinglish:${term}` };
+  for (const word of [...tokens, ...spaced]) {
+    for (const term of HINGLISH_BLOCKLIST) {
+      const hit = TOKEN_ONLY_TERMS.has(term)
+        ? word === term
+        : word.startsWith(term) ||
+          collapseDoubleLetters(word) === collapseDoubleLetters(term);
+      if (hit) return { blocked: true, reason: `hinglish:${term}` };
     }
   }
 
@@ -123,7 +119,8 @@ export function createGroqModerationClassifier(options: {
       {
         model: options.model,
         temperature: 0,
-        max_tokens: 32,
+        max_tokens: 512,
+        ...(options.model.includes("gpt-oss") ? { reasoning_effort: "low" as const } : {}),
         response_format: { type: "json_object" },
         messages: [
           {

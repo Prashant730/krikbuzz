@@ -1,6 +1,24 @@
 import { Bell } from "lucide-react";
 import { useState } from "react";
 
+async function subscribe() {
+  if (!("serviceWorker" in navigator)) return;
+  const res = await fetch("/api/push/key");
+  const { publicKey } = (await res.json()) as { publicKey: string | null };
+  if (!publicKey) throw new Error("Push is not configured");
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: publicKey
+  });
+  const saved = await fetch("/api/push/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(subscription)
+  });
+  if (!saved.ok) throw new Error("Subscription failed");
+}
+
 export function WicketPushButton() {
   const [status, setStatus] = useState<
     "idle" | "enabled" | "denied" | "unsupported"
@@ -9,7 +27,6 @@ export function WicketPushButton() {
       return "unsupported";
     }
     if (Notification.permission === "denied") return "denied";
-    if (Notification.permission === "granted") return "enabled";
     return "idle";
   });
 
@@ -18,11 +35,13 @@ export function WicketPushButton() {
   const handleEnable = async () => {
     try {
       const result = await Notification.requestPermission();
-      if (result === "granted") setStatus("enabled");
-      else if (result === "denied") setStatus("denied");
+      if (result === "granted") {
+        await subscribe();
+        setStatus("enabled");
+      } else if (result === "denied") setStatus("denied");
       else setStatus("idle");
     } catch {
-      setStatus("denied");
+      setStatus("idle");
     }
   };
 
