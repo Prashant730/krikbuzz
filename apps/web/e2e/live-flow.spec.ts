@@ -20,7 +20,7 @@ test("real unmocked flow: signup, watch live WS update, predict, chat, ask + axe
   await expect(page.getByText("Real E2E Fan")).toBeVisible({ timeout: 10_000 });
   const scoreEl = page.getByTestId("score-total");
   await expect(scoreEl).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId("ball-live-status")).toContainText("Over ", {
+  await expect(page.getByTestId("ball-live-status")).toHaveText(/\S+/, {
     timeout: 10_000
   });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

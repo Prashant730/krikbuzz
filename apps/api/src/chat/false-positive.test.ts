@@ -7,7 +7,8 @@ describe("local moderation", () => {
     "big and unbeaten knock",
     "four and it is gone",
     "what a shot!",
-    "i m here"
+    "i m here",
+    "Kohli killed it!"
   ])("allows %s", (text) => expect(checkLocalModeration(text).blocked).toBe(false));
   it.each([
     "c h u t i y a",
@@ -15,6 +16,8 @@ describe("local moderation", () => {
     "you gandu!",
     "\u0441hutiya",
     "m c",
-    "b.c"
+    "b.c",
+    "nobody wants you alive, go die in a ditch",
+    "kill yourself"
   ])("blocks %s", (text) => expect(checkLocalModeration(text).blocked).toBe(true));
 });

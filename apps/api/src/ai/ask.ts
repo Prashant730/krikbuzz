@@ -103,11 +103,17 @@ export function classifyByKeywords(
   if (/\btarget\b/.test(q)) {
     return { intent: "target", player: null };
   }
-  if (/\b(top\s+scorer|highest\s+runs?|leading\s+run|most\s+runs?)\b/.test(q)) {
+  if (
+    /\b(top\s+scorer|top\s+run|highest\s+scorer|highest\s+runs?|scored\s+the\s+highest|scored\s+the\s+most|leading\s+run|most\s+runs?)\b/.test(
+      q
+    )
+  ) {
     return { intent: "top_scorer", player: null };
   }
   if (
-    /\b(top\s+wicket|most\s+wickets?|leading\s+wicket|best\s+bowler)\b/.test(q)
+    /\b(top\s+wicket|most\s+wickets?|most\s+wkts?|highest\s+wicket|taken\s+the\s+most\s+wickets?|leading\s+wicket|best\s+bowler)\b/.test(
+      q
+    )
   ) {
     return { intent: "top_wicket_taker", player: null };
   }

@@ -271,4 +271,14 @@ describe("AskService", () => {
       ).status
     ).toBe(429);
   });
+
+  it("matches top_scorer and top_wicket_taker phrasings before generic batter/bowler", async () => {
+    const state = buildSampleState();
+    const ask = new AskService();
+
+    const scorer = await ask.answer(state, "Which batter scored the highest?");
+    expect(scorer.intent).toBe("top_scorer");
+    const wkt = await ask.answer(state, "Who has taken the most wickets?");
+    expect(wkt.intent).toBe("top_wicket_taker");
+  });
 });

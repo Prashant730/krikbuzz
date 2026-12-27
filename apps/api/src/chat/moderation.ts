@@ -88,6 +88,8 @@ function collapseDoubleLetters(input: string): string {
   return input.replace(/([a-z])\1+/g, "$1");
 }
 
+const SEVERE_HARM_RE = /\b(go\s+die|kill\s+yourself|kys)\b/i;
+
 export function checkLocalModeration(rawText: string): {
   blocked: boolean;
   reason?: string;
@@ -97,6 +99,9 @@ export function checkLocalModeration(rawText: string): {
   }
 
   const normalized = normalizeModerationText(rawText);
+  if (SEVERE_HARM_RE.test(normalized)) {
+    return { blocked: true, reason: "self_harm_or_threat" };
+  }
   if (obscenityMatcher.hasMatch(normalized)) {
     return { blocked: true, reason: "obscenity_normalized" };
   }
@@ -150,7 +155,7 @@ export function createGroqModerationClassifier(options: {
           {
             role: "system",
             content:
-              'Classify whether a cricket fan chat message contains hate speech, slurs, harassment, or severe profanity. Idioms like "Kohli killed it" or sports banter are SAFE. Respond strictly as JSON: {"flagged": boolean}.'
+              'Classify whether a cricket fan chat message contains threats, wishes of death, self-harm encouragement, hate speech, slurs, harassment, or severe profanity. Idioms like "Kohli killed it" or normal sports banter are SAFE. Respond strictly as JSON: {"flagged": boolean}.'
           },
           { role: "user", content: text }
         ]

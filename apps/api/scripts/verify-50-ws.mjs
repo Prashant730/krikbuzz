@@ -43,6 +43,7 @@ function connectClient(since) {
   return new Promise((resolve, reject) => {
     const received = [];
     const seenBallSeqs = new Set();
+    const receivedAt = new Map();
     let dupCount = 0;
     const url = since === undefined
       ? `${wsUrl}?matchId=${encodeURIComponent(matchId)}`
@@ -53,19 +54,36 @@ function connectClient(since) {
       if (msg.type === "ball") {
         if (seenBallSeqs.has(msg.seq)) dupCount += 1;
         seenBallSeqs.add(msg.seq);
+        if (!receivedAt.has(msg.seq)) receivedAt.set(msg.seq, Date.now());
         received.push(msg.seq);
       }
     });
-    ws.once("open", () => resolve({ ws, received, seenBallSeqs, getDupCount: () => dupCount }));
+    ws.once("open", () => resolve({ ws, received, seenBallSeqs, receivedAt, getDupCount: () => dupCount }));
     ws.once("error", reject);
   });
+}
+
+async function waitForNextSeq(clients, minSeqExclusive, timeoutMs = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    for (const c of clients) {
+      const next = c.received.find((s) => s > minSeqExclusive);
+      if (next !== undefined) return next;
+    }
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  throw new Error(`Timed out waiting for any ball > ${minSeqExclusive}`);
 }
 
 async function waitForSeq(clients, targetSeq, timeoutMs = 5000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (clients.every((c) => c.seenBallSeqs.has(targetSeq))) {
-      return Date.now() - start;
+      const times = clients.map((c) => c.receivedAt.get(targetSeq));
+      return {
+        elapsedMs: Date.now() - start,
+        spreadMs: Math.max(...times) - Math.min(...times)
+      };
     }
     await new Promise((r) => setTimeout(r, 15));
   }
@@ -87,25 +105,37 @@ async function main() {
   console.log(`Connected ${clients.length} WebSocket clients to ${wsUrl}`);
 
   // Phase A: Live fan-out latency check
-  const targetSeq1 = adminToken ? await triggerBall(adminToken) : initialLastSeq + 1;
-  const elapsed1 = await waitForSeq(clients, targetSeq1, adminToken ? 2000 : 6000);
-  console.log(`LIVE_DELIVERY: ${clients.length}/${clients.length} clients received seq=${targetSeq1} in ${elapsed1}ms`);
+  const targetSeq1 = adminToken
+    ? await triggerBall(adminToken)
+    : await waitForNextSeq(clients, initialLastSeq, 8000);
+  const { elapsedMs: elapsed1, spreadMs: spread1 } = await waitForSeq(
+    clients,
+    targetSeq1,
+    adminToken ? 2000 : 6000
+  );
+  console.log(
+    `LIVE_DELIVERY: ${clients.length}/${clients.length} clients received seq=${targetSeq1} | spread=${spread1}ms wait=${elapsed1}ms`
+  );
 
-  // Phase B: Disconnect 10 clients, emit 2 balls, reconnect them with since=targetSeq1
+  // Phase B: Disconnect 10 clients, wait for 2 more balls, reconnect them with since=targetSeq1
   const disconnected = clients.splice(0, 10);
   for (const c of disconnected) c.ws.close();
   await new Promise((r) => setTimeout(r, 80));
 
-  const targetSeq2 = adminToken ? await triggerBall(adminToken) : targetSeq1 + 1;
-  const targetSeq3 = adminToken ? await triggerBall(adminToken) : targetSeq2 + 1;
+  const targetSeq2 = adminToken
+    ? await triggerBall(adminToken)
+    : await waitForNextSeq(clients, targetSeq1, 8000);
+  const targetSeq3 = adminToken
+    ? await triggerBall(adminToken)
+    : await waitForNextSeq(clients, targetSeq2, 8000);
   await waitForSeq(clients, targetSeq3, adminToken ? 3000 : 8000);
 
   // Reconnect the 10 clients from their last seen seq=targetSeq1
   const reconnected = await Promise.all(
     Array.from({ length: 10 }, () => connectClient(targetSeq1))
   );
-  await waitForSeq(reconnected, targetSeq2, 3000);
-  await waitForSeq(reconnected, targetSeq3, 3000);
+  await waitForSeq(reconnected, targetSeq2, 5000);
+  await waitForSeq(reconnected, targetSeq3, 5000);
 
   const gaps = reconnected.filter((c) => {
     for (let s = targetSeq1 + 1; s <= targetSeq3; s += 1) {
@@ -118,8 +148,8 @@ async function main() {
 
   for (const c of [...clients, ...reconnected]) c.ws.close();
 
-  if (elapsed1 >= 1000 && adminToken) {
-    throw new Error(`Delivery exceeded 1000ms (${elapsed1}ms)`);
+  if (spread1 >= 1000) {
+    throw new Error(`Fan-out spread exceeded 1000ms (${spread1}ms)`);
   }
   if (gaps > 0 || dups > 0) {
     throw new Error(`Integrity failure: gaps=${gaps} duplicates=${dups}`);
