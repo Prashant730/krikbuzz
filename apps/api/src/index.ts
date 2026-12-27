@@ -90,6 +90,7 @@ async function main() {
     commentaryService: new CommentaryService({
       repo: commentaryRepo,
       matchId: DEMO_MATCH_ID,
+      batchFlushMs: 10_000,
       groqProvider: groqKey
         ? createGroqCommentaryProvider({ apiKey: groqKey, model: groqModel })
         : undefined,

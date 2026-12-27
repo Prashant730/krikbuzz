@@ -92,7 +92,7 @@ export function createGroqSummaryPhraser(options: {
   apiKey: string;
   model: string;
 }): SummaryAiPhraser {
-  const client = new Groq({ apiKey: options.apiKey });
+  const client = new Groq({ apiKey: options.apiKey, maxRetries: 0 });
   return async (highlights, headline, signal) => {
     const resp = await client.chat.completions.create(
       {

@@ -158,7 +158,7 @@ export function createGroqCommentaryProvider(options: {
   apiKey: string;
   model: string;
 }): CommentaryProviderFn {
-  const client = new Groq({ apiKey: options.apiKey });
+  const client = new Groq({ apiKey: options.apiKey, maxRetries: 0 });
   return async (balls, signal) => {
     const compact = balls.map((b, i) => ({
       i,
@@ -264,6 +264,7 @@ export interface CommentaryServiceOptions {
   }) => void;
   onAsyncCommentary?: (msg: CommentaryMessage) => void;
   knownNames?: readonly string[];
+  batchFlushMs?: number;
 }
 
 export class CommentaryService {
@@ -271,6 +272,9 @@ export class CommentaryService {
     max: 1000
   });
   private readonly inFlight = new Set<string>();
+  private readonly pendingBatch: BallMessage[] = [];
+  private batchTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly batchFlushMs: number;
   private readonly providers: ProviderState[] = [];
   private readonly baseBackoffMs: number;
   private readonly knownNames: readonly string[];
@@ -287,6 +291,7 @@ export class CommentaryService {
     this.matchId = options.matchId;
     this.onTokens = options.onTokens;
     this.onAsyncCommentary = options.onAsyncCommentary;
+    this.batchFlushMs = options.batchFlushMs ?? 0;
 
     const addProvider = (name: string, fn?: CommentaryProviderFn) => {
       if (!fn) return;
@@ -412,27 +417,17 @@ export class CommentaryService {
 
     if (this.providers.length > 0 && !this.inFlight.has(hash)) {
       this.inFlight.add(hash);
-      void this.generateChunk([ball])
-        .then(() => {
-          const updated = this.cache.get(hash);
-          if (updated) {
-            const msg: CommentaryMessage = {
-              type: "commentary",
-              seq: ball.seq,
-              cycle: ball.cycle,
-              text: updated,
-              source: "ai",
-              createdAt: new Date().toISOString()
-            };
-            if (this.repo && this.matchId) {
-              void this.repo.save(this.matchId, msg, hash).catch(() => {});
-            }
-            this.onAsyncCommentary?.(msg);
-          }
-        })
-        .finally(() => {
-          this.inFlight.delete(hash);
-        });
+      if (this.batchFlushMs > 0) {
+        this.pendingBatch.push(ball);
+        if (this.pendingBatch.length >= BATCH_SIZE) {
+          this.flushPendingBatch();
+        } else if (this.batchTimer === null) {
+          this.batchTimer = setTimeout(() => this.flushPendingBatch(), this.batchFlushMs);
+          this.batchTimer.unref();
+        }
+      } else {
+        this.dispatchChunk([ball]);
+      }
     }
 
     const fallback: CommentaryMessage = {
@@ -447,5 +442,44 @@ export class CommentaryService {
       void this.repo.save(this.matchId, fallback, hash).catch(() => {});
     }
     return fallback;
+  }
+
+  private flushPendingBatch(): void {
+    if (this.batchTimer !== null) {
+      clearTimeout(this.batchTimer);
+      this.batchTimer = null;
+    }
+    while (this.pendingBatch.length > 0) {
+      const chunk = this.pendingBatch.splice(0, BATCH_SIZE);
+      this.dispatchChunk(chunk);
+    }
+  }
+
+  private dispatchChunk(chunk: readonly BallMessage[]): void {
+    void this.generateChunk(chunk)
+      .then(() => {
+        for (const ball of chunk) {
+          const hash = hashBallData(ball);
+          const updated = this.cache.get(hash);
+          if (!updated) continue;
+          const msg: CommentaryMessage = {
+            type: "commentary",
+            seq: ball.seq,
+            cycle: ball.cycle,
+            text: updated,
+            source: "ai",
+            createdAt: new Date().toISOString()
+          };
+          if (this.repo && this.matchId) {
+            void this.repo.save(this.matchId, msg, hash).catch(() => {});
+          }
+          this.onAsyncCommentary?.(msg);
+        }
+      })
+      .finally(() => {
+        for (const ball of chunk) {
+          this.inFlight.delete(hashBallData(ball));
+        }
+      });
   }
 }

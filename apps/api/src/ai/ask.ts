@@ -157,7 +157,7 @@ export function createGroqAskClassifier(options: {
   apiKey: string;
   model: string;
 }): AskLlmClassifier {
-  const client = new Groq({ apiKey: options.apiKey });
+  const client = new Groq({ apiKey: options.apiKey, maxRetries: 0 });
   return async (question, signal) => {
     const resp = await client.chat.completions.create(
       {

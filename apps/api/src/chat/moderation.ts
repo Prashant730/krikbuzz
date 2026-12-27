@@ -137,7 +137,7 @@ export function createGroqModerationClassifier(options: {
   apiKey: string;
   model: string;
 }): AiModerationClassifier {
-  const client = new Groq({ apiKey: options.apiKey });
+  const client = new Groq({ apiKey: options.apiKey, maxRetries: 0 });
   return async (text, signal) => {
     const completion = await client.chat.completions.create(
       {
