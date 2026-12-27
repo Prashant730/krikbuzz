@@ -47,6 +47,7 @@
 - Run `verify-50-ws.mjs` and `LIVE_E2E=1 E2E_BASE_URL=<live-url>` Playwright against the deployed URL, plus real two-instance Redis verification and mobile voice/offline checks.
 
 ## Decisions Log
+- **Local environment file**: `apps/api/.env` is the API runtime environment file (ignored by Git). Use [`.env.example`](.env.example) as the template and keep real credentials, API keys, and VAPID keys out of source control.
 - **Project directory**: Created at `d:\krikbuzz-live` so the repo does not mix with unrelated folders in `d:\`.
 - **TypeScript version**: Pinned `typescript@^5.9.3` (not 7.x) for `typescript-eslint` (`>=4.8.4 <6.1.0`) compatibility.
 - **Zod version**: Used `zod@^4.6.7` (supported by `@hookform/resolvers` `^3.25.0 || ^4.0.0`) with `z.email()` and `z.iso.datetime()`.
