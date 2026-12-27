@@ -20,4 +20,4 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=base /app /app
 EXPOSE 3000
-CMD ["sh", "-c", "pnpm --filter @krikbuzz/api db:migrate && node apps/api/dist/db/seed.js && node apps/api/dist/index.js"]
+CMD ["sh", "-c", "node apps/api/node_modules/prisma/build/index.js migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/db/seed.js && node apps/api/dist/index.js"]
