@@ -5,11 +5,13 @@ import {
   type MatchState
 } from "@krikbuzz/shared";
 import { Router } from "express";
+import { RateLimiterMemory, type RateLimiterAbstract } from "rate-limiter-flexible";
 import { AppError } from "../lib/errors.js";
 import {
   requireAuth,
   type AuthenticatedRequest
 } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/rate-limit.js";
 import { validateBody } from "../middleware/validate.js";
 import {
   getAllowedPredictionTarget,
@@ -80,12 +82,19 @@ export function createPredictionsRouter(options: {
   getSecret: () => string;
   repo: PredictionsRepo;
   getMatchContext: (matchId: string) => PredictionMatchContext | undefined;
+  rateLimiter?: RateLimiterAbstract;
 }): Router {
   const router = Router();
+  const rateLimiter =
+    options.rateLimiter ?? new RateLimiterMemory({ points: 10, duration: 60 });
 
   router.post(
     "/matches/:id/predictions",
     requireAuth(options.getSecret),
+    rateLimit(
+      rateLimiter,
+      (req) => (req as AuthenticatedRequest).authUser!.id
+    ),
     validateBody(CreatePredictionSchema),
     async (req: AuthenticatedRequest, res) => {
       const matchId = String(req.params.id);

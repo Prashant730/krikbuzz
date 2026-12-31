@@ -1,8 +1,13 @@
 import http from "node:http";
 import type { BallMessage } from "@krikbuzz/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket, type RawData } from "ws";
-import { WS_CLOSE_UNKNOWN_MATCH, WsHub } from "./hub.js";
+import { logger } from "../lib/logger.js";
+import {
+  MAX_PAYLOAD_BYTES,
+  WS_CLOSE_UNKNOWN_MATCH,
+  WsHub
+} from "./hub.js";
 
 function parseBall(raw: RawData): BallMessage {
   const text = Buffer.isBuffer(raw)
@@ -69,10 +74,11 @@ async function startHub(options: {
 
 function openClient(
   url: string,
-  onMessage?: (raw: RawData) => void
+  onMessage?: (raw: RawData) => void,
+  headers?: Record<string, string>
 ): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(url, { headers });
     if (onMessage) ws.on("message", onMessage);
     ws.once("open", () => resolve(ws));
     ws.once("error", reject);
@@ -218,5 +224,79 @@ describe("WsHub", () => {
     expect(closeCode).toBe(1013);
     c1.close();
     c2.close();
+  });
+
+  it("handles oversized messages on connections with an empty matchId without crashing", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    try {
+      const { hub, url } = await startHub({});
+      const bad = new WebSocket(`${url}?matchId=`);
+      bad.on("error", () => {});
+      const closed = new Promise<number>((resolve) => {
+        bad.once("close", (code) => resolve(code));
+      });
+      await new Promise<void>((resolve) => {
+        bad.once("open", () => {
+          bad.send("x".repeat(MAX_PAYLOAD_BYTES + 1024));
+          resolve();
+        });
+      });
+
+      const code = await closed;
+      expect([WS_CLOSE_UNKNOWN_MATCH, 1009, 1006]).toContain(code);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ err: expect.any(Error) as unknown }),
+        "WS client error"
+      );
+
+      const good = await openClient(`${url}?matchId=m1`);
+      const got = new Promise<number>((resolve) => {
+        good.once("message", (raw) => resolve(parseBall(raw).seq));
+      });
+      hub.broadcast("m1", makeBall(7));
+      expect(await got).toBe(7);
+      good.close();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("uses the last X-Forwarded-For value in production for per-IP limits", async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const { url } = await startHub({ maxConnectionsPerIp: 2 });
+      const c1 = await openClient(`${url}?matchId=m1`, undefined, {
+        "x-forwarded-for": "1.1.1.1, 203.0.113.10"
+      });
+      const c2 = await openClient(`${url}?matchId=m1`, undefined, {
+        "x-forwarded-for": "2.2.2.2, 203.0.113.10"
+      });
+
+      const c3 = new WebSocket(`${url}?matchId=m1`, {
+        headers: { "x-forwarded-for": "3.3.3.3, 203.0.113.10" }
+      });
+      const c3Code = await new Promise<number>((resolve) => {
+        c3.once("close", (code) => resolve(code));
+      });
+      expect(c3Code).toBe(1013);
+
+      const c4 = new WebSocket(`${url}?matchId=m1`, {
+        headers: { "x-forwarded-for": "4.4.4.4, 203.0.113.10, " }
+      });
+      const c4Code = await new Promise<number>((resolve) => {
+        c4.once("close", (code) => resolve(code));
+      });
+      expect(c4Code).toBe(1013);
+
+      const otherClient = await openClient(`${url}?matchId=m1`, undefined, {
+        "x-forwarded-for": "3.3.3.3, 203.0.113.11"
+      });
+      c1.close();
+      c2.close();
+      otherClient.close();
+    } finally {
+      process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 });

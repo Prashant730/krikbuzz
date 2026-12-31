@@ -1,13 +1,14 @@
 import http from "node:http";
 import { DEMO_MATCH_ID, type BallMessage } from "@krikbuzz/shared";
 import express from "express";
-import type { RateLimiterAbstract } from "rate-limiter-flexible";
+import { RateLimiterMemory, type RateLimiterAbstract } from "rate-limiter-flexible";
 import { AskService } from "./ai/ask.js";
 import { CommentaryService, type CommentaryRepo } from "./ai/commentary.js";
 import { SummaryService, type SummaryRepo } from "./ai/summary.js";
 import { createApp } from "./app.js";
 import { ChatModerator } from "./chat/moderation.js";
 import { logger } from "./lib/logger.js";
+import { rateLimit } from "./middleware/rate-limit.js";
 import { sumOverRuns, type PredictionsRepo } from "./predictions/scoring.js";
 import {
   InMemoryRealtimeBus,
@@ -55,6 +56,8 @@ export interface FullServerDeps {
   pushLimiter?: RateLimiterAbstract;
   chatLimiter?: RateLimiterAbstract;
   askLimiter?: RateLimiterAbstract;
+  apiLimiter?: RateLimiterAbstract;
+  predictionLimiter?: RateLimiterAbstract;
   onWicketBall?: (ball: BallMessage) => Promise<unknown> | void;
   webDistDir?: string;
   push?: { service: WicketPushService; publicKey?: string };
@@ -221,6 +224,11 @@ export async function createFullServer(
   const apiRouter = express.Router();
   const getSecret = () => deps.jwtSecret;
 
+  // Baseline per-IP limit for every /api route (health check is outside this router)
+  const apiLimiter =
+    deps.apiLimiter ?? new RateLimiterMemory({ points: 600, duration: 60 });
+  apiRouter.use(rateLimit(apiLimiter, (req) => req.ip ?? "unknown"));
+
   apiRouter.use(
     createAuthRouter({
       repo: deps.authRepo,
@@ -241,6 +249,7 @@ export async function createFullServer(
     createPredictionsRouter({
       getSecret,
       repo: deps.predictionsRepo,
+      rateLimiter: deps.predictionLimiter,
       getMatchContext: (id) => {
         const sim = simulators.get(id);
         return sim

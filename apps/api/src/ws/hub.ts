@@ -83,8 +83,12 @@ export class WsHub {
   private getClientIp(req: http.IncomingMessage): string {
     const forwarded = req.headers["x-forwarded-for"];
     if (process.env.NODE_ENV === "production" && typeof forwarded === "string") {
-      const first = forwarded.split(",")[0]?.trim();
-      if (first) return first;
+      const parts = forwarded
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last) return last;
     }
     return req.socket.remoteAddress ?? "unknown";
   }
@@ -93,6 +97,8 @@ export class WsHub {
     ws: WebSocket,
     req: http.IncomingMessage
   ): Promise<void> {
+    ws.on("error", (err) => logger.warn({ err }, "WS client error"));
+
     let reqUrl: URL;
     try {
       reqUrl = new URL(req.url ?? "/ws", "http://localhost");

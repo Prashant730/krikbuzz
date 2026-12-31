@@ -163,6 +163,18 @@ async function main() {
       points: 15,
       duration: 60
     }),
+    apiLimiter: createSharedRateLimiter({
+      redisClient,
+      keyPrefix: "rl:api",
+      points: 600,
+      duration: 60
+    }),
+    predictionLimiter: createSharedRateLimiter({
+      redisClient,
+      keyPrefix: "rl:predict",
+      points: 10,
+      duration: 60
+    }),
     push: { service: pushService, publicKey: process.env.VAPID_PUBLIC_KEY },
     getAdminOverview: async ({ wsClients, pushSubscriptions }) => {
       const [users, balls, predictions, chatMessages, summaries, perMatch] =
